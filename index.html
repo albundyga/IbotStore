@@ -124,7 +124,7 @@
 
     <!-- Script de Conexión y Lógica -->
     <script>
-        // CONFIGURACIÓN DE SUPABASE (Sustituye con tus credenciales de tu proyecto Supabase)
+        // CONFIGURACIÓN DE SUPABASE (Corregido a .co)
         const SUPABASE_URL = 'https://nqjjnirfgnjrvrkswwqh.supabase.co';
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5xampuaXJmZ25qcnZya3N3d3FoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMDMwNDIsImV4cCI6MjExMTU3OTA0Mn0.2OMbxsJPW8UFXaXnm0jolMlsdnH5kpcYho9QNXlhCUQ';
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -191,6 +191,11 @@
                 const cliente = venta.clientes;
                 const producto = venta.productos;
 
+                // Textos personalizados para WhatsApp
+                const textoRecordatorio = `Hola ${cliente.nombre_completo}, te recordamos que tienes pendiente la cuota N° ${cuota.numero_cuota} por un monto de $${cuota.monto_esperado} con vencimiento el ${cuota.fecha_vencimiento}. ¡Quedamos atentos a tu pago!`;
+                
+                const textoConfirmacionPago = `Hola ${cliente.nombre_completo}, te confirmamos que hemos recibido exitosamente el pago de tu cuota N° ${cuota.numero_cuota} por un monto de $${cuota.monto_esperado}. ¡Muchas gracias por tu puntualidad!`;
+
                 const card = document.createElement('div');
                 card.className = "bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md";
                 card.innerHTML = `
@@ -205,12 +210,19 @@
                             <p class="text-xs text-slate-400 mt-0.5">Vence: ${cuota.fecha_vencimiento}</p>
                         </div>
                     </div>
-                    <div class="flex gap-2 mt-3">
-                        <button onclick="marcarPagada('${cuota.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1 shadow">
-                            <i data-lucide="check-circle" class="w-4 h-4"></i> Registrar Pago
-                        </button>
-                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=Hola%20${encodeURIComponent(cliente.nombre_completo)},%20te%20recordamos%20tu%20cuota%20N°%20${cuota.numero_cuota}%20por%20$${cuota.monto_esperado}%20con%20vencimiento%20el%20${cuota.fecha_vencimiento}." target="_blank" class="bg-slate-700 hover:bg-slate-600 text-emerald-400 px-3 py-2 rounded-lg flex items-center justify-center">
-                            <i data-lucide="message-circle" class="w-5 h-5"></i>
+                    
+                    <!-- Botón Principal para Registrar Pago en la Base de Datos -->
+                    <button onclick="marcarPagada('${cuota.id}')" class="mt-3 w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1 shadow">
+                        <i data-lucide="check-circle" class="w-4 h-4"></i> Registrar Pago
+                    </button>
+
+                    <!-- Botones de Acceso Rápido a WhatsApp -->
+                    <div class="grid grid-cols-2 gap-2 mt-2">
+                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent(textoRecordatorio)}" target="_blank" class="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
+                            <i data-lucide="message-circle" class="w-4 h-4 text-amber-400"></i> Recordar
+                        </a>
+                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent(textoConfirmacionPago)}" target="_blank" class="bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-800/60 text-emerald-300 py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
+                            <i data-lucide="send" class="w-4 h-4 text-emerald-400"></i> Avisar Pago
                         </a>
                     </div>
                 `;
@@ -219,7 +231,7 @@
             lucide.createIcons();
         }
 
-        // Guardar Venta (Crea el cliente si no existe, o usa uno y luego la venta)
+        // Guardar Venta
         async function guardarVenta(e) {
             e.preventDefault();
             
@@ -250,7 +262,7 @@
                     .single();
                 if (errProd) throw errProd;
 
-                // 3. Insertar Venta (Esto dispara automáticamente el trigger SQL que genera las cuotas)
+                // 3. Insertar Venta
                 const { error: errVenta } = await supabaseClient
                     .from('ventas')
                     .insert([{
