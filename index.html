@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Control de Cuotas - Móvil</title>
+    <!-- Tailwind CSS para diseño moderno -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- SDK de Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Iconos Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen pb-20">
+
+    <!-- Header / Barra Superior -->
+    <header class="bg-slate-800 border-b border-slate-700 p-4 sticky top-0 z-50 flex justify-between items-center">
+        <h1 class="text-lg font-bold flex items-center gap-2">
+            <i data-lucide="wallet" class="text-emerald-400"></i> Cobros Móvil
+        </h1>
+        <button onclick="cambiarVista('nuevo')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1 shadow-lg">
+            <i data-lucide="plus" class="w-4 h-4"></i> Nueva Venta
+        </button>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="p-4 max-w-md mx-auto">
+
+        <!-- VISTA 1: LISTADO DE CUOTAS / COBROS -->
+        <div id="vista-lista" class="space-y-4">
+            <div class="flex justify-between items-center mb-2">
+                <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider">Próximos Vencimientos</h2>
+                <span id="contador-pendientes" class="text-xs bg-slate-800 text-emerald-400 px-2 py-1 rounded-full border border-slate-700">Cargando...</span>
+            </div>
+
+            <!-- Lista cargada por JS -->
+            <div id="lista-cuotas" class="space-y-3">
+                <!-- Tarjeta de ejemplo estática -->
+                <div class="bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span class="text-xs text-emerald-400 font-semibold">Orden #1 • Cuota 1/10</span>
+                            <h3 class="font-bold text-base text-white mt-0.5">Cliente Ejemplo</h3>
+                            <p class="text-xs text-slate-400">Modelo: Cafetera Pro</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-base font-bold text-white">$25.00</span>
+                            <p class="text-xs text-amber-400">Vence: Hoy</p>
+                        </div>
+                    </div>
+                    <button class="mt-3 w-full bg-slate-700 hover:bg-emerald-600 text-slate-200 hover:text-white py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1">
+                        <i data-lucide="check-circle" class="w-4 h-4"></i> Marcar como Pagada
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VISTA 2: FORMULARIO NUEVA VENTA -->
+        <div id="vista-nuevo" class="hidden space-y-4">
+            <div class="flex items-center justify-between mb-2">
+                <h2 class="text-lg font-bold text-white">Registrar Nueva Venta</h2>
+                <button onclick="cambiarVista('lista')" class="text-slate-400 hover:text-white text-sm">Cancelar</button>
+            </div>
+
+            <form id="form-venta" onsubmit="guardarVenta(event)" class="bg-slate-800 border border-slate-700 p-4 rounded-2xl space-y-4 shadow-xl">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Número de Orden / Entrega</label>
+                    <input type="number" id="n_orden" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. 1">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Nombre del Participante (Cliente)</label>
+                    <input type="text" id="cliente_nombre" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Nombre completo">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Teléfono WhatsApp (con código país)</label>
+                    <input type="text" id="cliente_tel" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="584141234567">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Modelo del Producto</label>
+                    <input type="text" id="producto_modelo" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. Filtro de Agua 3 etapas">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Precio Total ($)</label>
+                        <input type="number" step="0.01" id="precio_total" required oninput="calcularCuota()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="250.00">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Cant. Cuotas</label>
+                        <input type="number" id="cant_cuotas" value="10" required oninput="calcularCuota()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Valor de la Cuota ($)</label>
+                        <input type="number" step="0.01" id="valor_cuota" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm bg-slate-950 font-bold text-emerald-400" readonly>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Frecuencia</label>
+                        <select id="frecuencia" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
+                            <option value="quincenal">Quincenal</option>
+                            <option value="mensual">Mensual</option>
+                            <option value="semanal">Semanal</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Fecha de la 1era Cuota / Entrega</label>
+                    <input type="date" id="fecha_inicio" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 mt-4">
+                    <i data-lucide="save" class="w-5 h-5"></i> Guardar Venta y Generar Cuotas
+                </button>
+            </form>
+        </div>
+
+    </main>
+
+    <!-- Script de Conexión y Lógica -->
+    <script>
+        // CONFIGURACIÓN DE SUPABASE (Sustituye con tus credenciales de tu proyecto Supabase)
+        const SUPABASE_URL = 'https://nqjjnirfgnjrvrkswwqh.supabase.co';
+        const SUPABASE_KEY = 'TU_LLAVE_AQUÍ';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // Inicializar iconos
+        lucide.createIcons();
+
+        // Establecer fecha de hoy por defecto en el formulario
+        document.getElementById('fecha_inicio').valueAsDate = new Date();
+
+        function cambiarVista(vista) {
+            if(vista === 'lista') {
+                document.getElementById('vista-lista').classList.remove('hidden');
+                document.getElementById('vista-nuevo').classList.add('hidden');
+                cargarCuotasPendientes();
+            } else {
+                document.getElementById('vista-lista').classList.add('hidden');
+                document.getElementById('vista-nuevo').classList.remove('hidden');
+            }
+        }
+
+        function calcularCuota() {
+            const total = parseFloat(document.getElementById('precio_total').value) || 0;
+            const cuotas = parseInt(document.getElementById('cant_cuotas').value) || 1;
+            const valor = total / cuotas;
+            document.getElementById('valor_cuota').value = valor.toFixed(2);
+        }
+
+        // Cargar cuotas pendientes desde Supabase
+        async function cargarCuotasPendientes() {
+            const contenedor = document.getElementById('lista-cuotas');
+            contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Buscando cobros...</p>';
+
+            // Consulta uniendo cuotas con ventas, clientes y productos
+            const { data, error } = await supabaseClient
+                .from('cuotas')
+                .select(`
+                    id, numero_cuota, monto_esperado, fecha_vencimiento, pagada,
+                    ventas (
+                        numero_orden_entrega,
+                        clientes ( nombre_completo, telefono_whatsapp ),
+                        productos ( modelo )
+                    )
+                `)
+                .eq('pagada', false)
+                .order('fecha_vencimiento', { ascending: true })
+                .limit(20);
+
+            if (error) {
+                contenedor.innerHTML = `<p class="text-center text-xs text-red-400 py-4">Error al cargar: ${error.message}</p>`;
+                return;
+            }
+
+            document.getElementById('contador-pendientes').innerText = `${data.length} pendientes`;
+
+            if (data.length === 0) {
+                contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-8">¡Excelente! No hay cuotas pendientes por cobrar.</p>';
+                return;
+            }
+
+            contenedor.innerHTML = '';
+            data.forEach(cuota => {
+                const venta = cuota.ventas;
+                const cliente = venta.clientes;
+                const producto = venta.productos;
+
+                const card = document.createElement('div');
+                card.className = "bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md";
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span class="text-xs text-emerald-400 font-semibold">Orden #${venta.numero_orden_entrega} • Cuota ${cuota.numero_cuota}</span>
+                            <h3 class="font-bold text-base text-white mt-0.5">${cliente.nombre_completo}</h3>
+                            <p class="text-xs text-slate-400">Producto: ${producto.modelo}</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-base font-bold text-white">$${cuota.monto_esperado}</span>
+                            <p class="text-xs text-slate-400 mt-0.5">Vence: ${cuota.fecha_vencimiento}</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 mt-3">
+                        <button onclick="marcarPagada('${cuota.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1 shadow">
+                            <i data-lucide="check-circle" class="w-4 h-4"></i> Registrar Pago
+                        </button>
+                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=Hola%20${encodeURIComponent(cliente.nombre_completo)},%20te%20recordamos%20tu%20cuota%20N°%20${cuota.numero_cuota}%20por%20$${cuota.monto_esperado}%20con%20vencimiento%20el%20${cuota.fecha_vencimiento}." target="_blank" class="bg-slate-700 hover:bg-slate-600 text-emerald-400 px-3 py-2 rounded-lg flex items-center justify-center">
+                            <i data-lucide="message-circle" class="w-5 h-5"></i>
+                        </a>
+                    </div>
+                `;
+                contenedor.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        // Guardar Venta (Crea el cliente si no existe, o usa uno y luego la venta)
+        async function guardarVenta(e) {
+            e.preventDefault();
+            
+            const n_orden = document.getElementById('n_orden').value;
+            const nombre = document.getElementById('cliente_nombre').value;
+            const telefono = document.getElementById('cliente_tel').value;
+            const modeloProd = document.getElementById('producto_modelo').value;
+            const precioTotal = parseFloat(document.getElementById('precio_total').value);
+            const cantCuotas = parseInt(document.getElementById('cant_cuotas').value);
+            const valorCuota = parseFloat(document.getElementById('valor_cuota').value);
+            const frecuencia = document.getElementById('frecuencia').value;
+            const fechaInicio = document.getElementById('fecha_inicio').value;
+
+            try {
+                // 1. Insertar Cliente
+                const { data: clienteData, error: errCliente } = await supabaseClient
+                    .from('clientes')
+                    .insert([{ nombre_completo: nombre, telefono_whatsapp: telefono }])
+                    .select()
+                    .single();
+                if (errCliente) throw errCliente;
+
+                // 2. Insertar Producto
+                const { data: prodData, error: errProd } = await supabaseClient
+                    .from('productos')
+                    .insert([{ modelo: modeloProd, precio_referencia: precioTotal }])
+                    .select()
+                    .single();
+                if (errProd) throw errProd;
+
+                // 3. Insertar Venta (Esto dispara automáticamente el trigger SQL que genera las cuotas)
+                const { error: errVenta } = await supabaseClient
+                    .from('ventas')
+                    .insert([{
+                        numero_orden_entrega: n_orden,
+                        cliente_id: clienteData.id,
+                        producto_id: prodData.id,
+                        precio_acordado: precioTotal,
+                        cantidad_cuotas: cantCuotas,
+                        valor_cuota: valorCuota,
+                        frecuencia: frecuencia,
+                        fecha_inicio: fechaInicio,
+                        estado: 'activa'
+                    }]);
+                if (errVenta) throw errVenta;
+
+                alert('¡Venta registrada con éxito y cuotas generadas automáticamente!');
+                document.getElementById('form-venta').reset();
+                cambiarVista('lista');
+
+            } catch (error) {
+                alert('Error al guardar: ' + error.message);
+            }
+        }
+
+        // Marcar cuota como pagada
+        async function marcarPagada(cuotaId) {
+            if(!confirm('¿Confirmas que recibiste el pago de esta cuota?')) return;
+
+            const { error } = await supabaseClient
+                .from('cuotas')
+                .update({ 
+                    pagada: true, 
+                    fecha_pago: new Date().toISOString(),
+                    metodo_pago: 'Pago Móvil / Efectivo'
+                })
+                .eq('id', cuotaId);
+
+            if(error) {
+                alert('Error al actualizar: ' + error.message);
+            } else {
+                cargarCuotasPendientes();
+            }
+        }
+
+        // Cargar al iniciar
+        window.onload = () => {
+            cargarCuotasPendientes();
+        };
+    </script>
+</body>
+</html>
