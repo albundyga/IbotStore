@@ -55,6 +55,11 @@
 
             <form id="form-venta" onsubmit="guardarVenta(event)" class="bg-slate-800 border border-slate-700 p-4 rounded-2xl space-y-4 shadow-xl">
                 <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Grupo / Lote (Ej. Grupo 1, Tanda A)</label>
+                    <input type="text" id="venta_grupo" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. Grupo 1">
+                </div>
+
+                <div>
                     <label class="block text-xs font-medium text-slate-300 mb-1">Número de Orden / Entrega</label>
                     <input type="number" id="n_orden" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. 1">
                 </div>
@@ -190,7 +195,6 @@
             document.getElementById('valor_cuota').value = valor.toFixed(2);
         }
 
-        // Cargar lista de productos en el selector del formulario de venta
         async function cargarProductosEnSelect() {
             const select = document.getElementById('producto_select');
             select.innerHTML = '<option value="">Seleccione un producto...</option>';
@@ -214,7 +218,6 @@
             });
         }
 
-        // Al seleccionar un producto del select, autocompleta el precio total
         function seleccionarProducto() {
             const idSeleccionado = document.getElementById('producto_select').value;
             const productoEncontrado = catalogoProductos.find(p => p.id == idSeleccionado);
@@ -228,7 +231,6 @@
             }
         }
 
-        // Guardar nuevo producto desde el modal
         async function guardarProducto(e) {
             e.preventDefault();
             const modelo = document.getElementById('nuevo_modelo').value;
@@ -247,7 +249,6 @@
             }
         }
 
-        // Cargar productos en la lista del modal
         async function cargarCatalogoModal() {
             const contenedor = document.getElementById('lista-productos-modal');
             contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Cargando...</p>';
@@ -279,7 +280,7 @@
             });
         }
 
-        // Cargar cuotas pendientes desde Supabase
+        // Cargar cuotas pendientes desde Supabase ordenadas por grupo
         async function cargarCuotasPendientes() {
             const contenedor = document.getElementById('lista-cuotas');
             contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Buscando cobros...</p>';
@@ -289,6 +290,7 @@
                 .select(`
                     id, numero_cuota, monto_esperado, fecha_vencimiento, pagada,
                     ventas (
+                        grupo,
                         numero_orden_entrega,
                         clientes ( nombre_completo, telefono_whatsapp ),
                         productos ( modelo )
@@ -296,7 +298,7 @@
                 `)
                 .eq('pagada', false)
                 .order('fecha_vencimiento', { ascending: true })
-                .limit(20);
+                .limit(30);
 
             if (error) {
                 contenedor.innerHTML = `<p class="text-center text-xs text-red-400 py-4">Error al cargar: ${error.message}</p>`;
@@ -315,16 +317,23 @@
                 const venta = cuota.ventas;
                 const cliente = venta.clientes;
                 const producto = venta.productos;
+                const nombreGrupo = venta.grupo || 'General';
 
                 const textoRecordatorio = `Hola ${cliente.nombre_completo}, te recordamos que tienes pendiente la cuota N° ${cuota.numero_cuota} por un monto de $${cuota.monto_esperado} con vencimiento el ${cuota.fecha_vencimiento}. ¡Quedamos atentos a tu pago!`;
                 const textoConfirmacionPago = `Hola ${cliente.nombre_completo}, te confirmamos que hemos recibido exitosamente el pago de tu cuota N° ${cuota.numero_cuota} por un monto de $${cuota.monto_esperado}. ¡Muchas gracias por tu puntualidad!`;
 
                 const card = document.createElement('div');
-                card.className = "bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md";
+                card.className = "bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md space-y-2";
                 card.innerHTML = `
-                    <div class="flex justify-between items-start">
+                    <div class="flex justify-between items-center border-b border-slate-700/50 pb-2">
+                        <span class="text-xs bg-emerald-950/80 text-emerald-300 border border-emerald-800/60 px-2 py-0.5 rounded-md font-semibold flex items-center gap-1">
+                            <i data-lucide="layers" class="w-3 h-3"></i> ${nombreGrupo}
+                        </span>
+                        <span class="text-xs text-slate-400">Orden #${venta.numero_orden_entrega}</span>
+                    </div>
+                    <div class="flex justify-between items-start pt-1">
                         <div>
-                            <span class="text-xs text-emerald-400 font-semibold">Orden #${venta.numero_orden_entrega} • Cuota ${cuota.numero_cuota}</span>
+                            <span class="text-xs text-emerald-400 font-semibold">Cuota ${cuota.numero_cuota}</span>
                             <h3 class="font-bold text-base text-white mt-0.5">${cliente.nombre_completo}</h3>
                             <p class="text-xs text-slate-400">Producto: ${producto ? producto.modelo : 'N/D'}</p>
                         </div>
@@ -334,7 +343,7 @@
                         </div>
                     </div>
                     
-                    <button onclick="marcarPagada('${cuota.id}')" class="mt-3 w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1 shadow">
+                    <button onclick="marcarPagada('${cuota.id}')" class="mt-2 w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1 shadow">
                         <i data-lucide="check-circle" class="w-4 h-4"></i> Registrar Pago
                     </button>
 
@@ -352,10 +361,11 @@
             lucide.createIcons();
         }
 
-        // Guardar Venta usando el ID del producto seleccionado
+        // Guardar Venta asignando el grupo
         async function guardarVenta(e) {
             e.preventDefault();
             
+            const grupoVenta = document.getElementById('venta_grupo').value.trim();
             const n_orden = document.getElementById('n_orden').value;
             const nombre = document.getElementById('cliente_nombre').value;
             const telefono = document.getElementById('cliente_tel').value;
@@ -380,10 +390,11 @@
                     .single();
                 if (errCliente) throw errCliente;
 
-                // 2. Insertar Venta (asociando el producto existente por su ID)
+                // 2. Insertar Venta con el Grupo indicado
                 const { error: errVenta } = await supabaseClient
                     .from('ventas')
                     .insert([{
+                        grupo: grupoVenta,
                         numero_orden_entrega: n_orden,
                         cliente_id: clienteData.id,
                         producto_id: productoId,
@@ -396,8 +407,9 @@
                     }]);
                 if (errVenta) throw errVenta;
 
-                alert('¡Venta registrada con éxito y cuotas generadas automáticamente!');
+                alert('¡Venta registrada con éxito en el grupo ' + grupoVenta + '!');
                 document.getElementById('form-venta').reset();
+                document.getElementById('venta_grupo').value = grupoVenta; // Mantiene el grupo sugerido para el siguiente registro
                 cambiarVista('lista');
 
             } catch (error) {
@@ -405,7 +417,6 @@
             }
         }
 
-        // Marcar cuota como pagada
         async function marcarPagada(cuotaId) {
             if(!confirm('¿Confirmas que recibiste el pago de esta cuota?')) return;
 
