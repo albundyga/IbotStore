@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Control de Cuotas - Móvil</title>
+    <title>IbotStore - Control de Cuotas</title>
     <!-- Tailwind CSS para diseño moderno -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- SDK de Supabase -->
@@ -13,11 +13,14 @@
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen pb-20">
 
-    <!-- Header / Barra Superior -->
-    <header class="bg-slate-800 border-b border-slate-700 p-4 sticky top-0 z-50 flex justify-between items-center">
-        <h1 class="text-base font-bold flex items-center gap-1.5">
-            <i data-lucide="wallet" class="text-emerald-400"></i> Cobros Móvil
-        </h1>
+    <!-- Header / Barra Superior con Logo -->
+    <header class="bg-slate-800 border-b border-slate-700 px-3 py-2.5 sticky top-0 z-50 flex justify-between items-center shadow-md">
+        <!-- Logo de IbotStore -->
+        <div class="flex items-center gap-2">
+            <img src="logo.png" alt="IbotStore Logo" class="h-9 w-auto rounded-lg object-contain bg-slate-900/50 p-0.5 border border-slate-700">
+        </div>
+
+        <!-- Botones de Acceso Rápido -->
         <div class="flex gap-1.5">
             <button onclick="abrirModalGrupos()" class="bg-slate-700 hover:bg-slate-600 text-emerald-400 px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 shadow">
                 <i data-lucide="layers" class="w-3.5 h-3.5"></i> Grupos
@@ -258,7 +261,6 @@
             const select = document.getElementById('grupo_select');
             select.innerHTML = '<option value="">Seleccione grupo activo...</option>';
             
-            // Solo trae los grupos que estén marcados como activos
             const { data } = await supabaseClient.from('grupos').select('nombre_grupo, activo').eq('activo', true).order('nombre_grupo');
             
             if(data && data.length > 0) {
@@ -321,7 +323,6 @@
             const contenedor = document.getElementById('lista-grupos-modal');
             contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Cargando...</p>';
             
-            // Consultamos los grupos y contamos cuántas ventas tiene cada uno
             const { data: grupos } = await supabaseClient.from('grupos').select('*').order('nombre_grupo');
             const { data: ventas } = await supabaseClient.from('ventas').select('grupo');
 
@@ -332,10 +333,8 @@
 
             contenedor.innerHTML = '';
             grupos.forEach(g => {
-                // Contar cuántas ventas pertenecen a este grupo
                 const inscritos = ventas ? ventas.filter(v => v.grupo === g.nombre_grupo).length : 0;
                 
-                // Si llegó a 10 y sigue activo, actualizamos automáticamente a falso en la BD
                 if (inscritos >= 10 && g.activo) {
                     supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', g.nombre_grupo).then();
                     g.activo = false;
@@ -475,7 +474,6 @@
             }
 
             try {
-                // Verificar cuántos inscritos tiene este grupo actualmente
                 const { data: ventasActuales } = await supabaseClient.from('ventas').select('id').eq('grupo', grupoSeleccionado);
                 const totalInscritos = ventasActuales ? ventasActuales.length : 0;
 
@@ -510,7 +508,6 @@
                     }]);
                 if (errVenta) throw errVenta;
 
-                // Si al registrar esta venta el grupo llega exactamente a 10, lo cerramos de inmediato
                 if (totalInscritos + 1 >= 10) {
                     await supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', grupoSeleccionado);
                 }
