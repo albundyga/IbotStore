@@ -15,15 +15,18 @@
 
     <!-- Header / Barra Superior -->
     <header class="bg-slate-800 border-b border-slate-700 p-4 sticky top-0 z-50 flex justify-between items-center">
-        <h1 class="text-lg font-bold flex items-center gap-2">
+        <h1 class="text-base font-bold flex items-center gap-1.5">
             <i data-lucide="wallet" class="text-emerald-400"></i> Cobros Móvil
         </h1>
-        <div class="flex gap-2">
-            <button onclick="abrirModalProducto()" class="bg-slate-700 hover:bg-slate-600 text-emerald-400 px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1 shadow">
-                <i data-lucide="package-plus" class="w-4 h-4"></i> Productos
+        <div class="flex gap-1.5">
+            <button onclick="abrirModalGrupos()" class="bg-slate-700 hover:bg-slate-600 text-emerald-400 px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 shadow">
+                <i data-lucide="layers" class="w-3.5 h-3.5"></i> Grupos
             </button>
-            <button onclick="cambiarVista('nuevo')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1 shadow-lg">
-                <i data-lucide="plus" class="w-4 h-4"></i> Nueva Venta
+            <button onclick="abrirModalProducto()" class="bg-slate-700 hover:bg-slate-600 text-emerald-400 px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 shadow">
+                <i data-lucide="package-plus" class="w-3.5 h-3.5"></i> Productos
+            </button>
+            <button onclick="cambiarVista('nuevo')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 shadow-lg">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Venta
             </button>
         </div>
     </header>
@@ -38,7 +41,6 @@
                 <span id="contador-pendientes" class="text-xs bg-slate-800 text-emerald-400 px-2 py-1 rounded-full border border-slate-700">Cargando...</span>
             </div>
 
-            <!-- Lista cargada por JS -->
             <div id="lista-cuotas" class="space-y-3">
                 <div class="bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md">
                     <p class="text-center text-xs text-slate-500 py-4">Cargando cobros...</p>
@@ -55,8 +57,10 @@
 
             <form id="form-venta" onsubmit="guardarVenta(event)" class="bg-slate-800 border border-slate-700 p-4 rounded-2xl space-y-4 shadow-xl">
                 <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Grupo / Lote (Ej. Grupo 1, Tanda A)</label>
-                    <input type="text" id="venta_grupo" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. Grupo 1">
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Seleccionar Grupo / Tanda (Cupo máx. 10)</label>
+                    <select id="grupo_select" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
+                        <option value="">Cargando grupos activos...</option>
+                    </select>
                 </div>
 
                 <div>
@@ -120,12 +124,43 @@
 
     </main>
 
-    <!-- MODAL PARA GESTIONAR / AGREGAR PRODUCTOS -->
+    <!-- MODAL PARA GESTIONAR GRUPOS -->
+    <div id="modal-grupos" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="layers" class="text-emerald-400"></i> Gestión de Grupos / Tandas
+                </h3>
+                <button onclick="cerrarModalGrupos()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="form-nuevo-grupo" onsubmit="guardarGrupo(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Nombre del Grupo (Ej. Grupo 1, Tanda A)</label>
+                    <input type="text" id="nombre_nuevo_grupo" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. Grupo 1">
+                </div>
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2.5 rounded-xl shadow transition text-sm">
+                    Crear Nuevo Grupo
+                </button>
+            </form>
+
+            <div class="border-t border-slate-700 pt-3">
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Estado de Grupos Registrados</h4>
+                <div id="lista-grupos-modal" class="max-h-44 overflow-y-auto space-y-2 pr-1">
+                    <p class="text-xs text-slate-500 text-center py-2">Cargando grupos...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PARA GESTIONAR PRODUCTOS -->
     <div id="modal-producto" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
         <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md space-y-4 shadow-2xl">
             <div class="flex justify-between items-center">
                 <h3 class="font-bold text-base text-white flex items-center gap-2">
-                    <i data-lucide="package" class="text-emerald-400"></i> Registrar Nuevo Producto
+                    <i data-lucide="package" class="text-emerald-400"></i> Catálogo de Productos
                 </h3>
                 <button onclick="cerrarModalProducto()" class="text-slate-400 hover:text-white">
                     <i data-lucide="x" class="w-5 h-5"></i>
@@ -134,22 +169,22 @@
 
             <form id="form-nuevo-producto" onsubmit="guardarProducto(event)" class="space-y-3">
                 <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Modelo / Nombre del Producto</label>
-                    <input type="text" id="nuevo_modelo" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. Cafetera Pro 3L">
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Modelo / Nombre</label>
+                    <input type="text" id="nuevo_modelo" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. Cafetera Pro">
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Precio de Referencia ($)</label>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Precio Referencia ($)</label>
                     <input type="number" step="0.01" id="nuevo_precio" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="150.00">
                 </div>
                 <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2.5 rounded-xl shadow transition text-sm">
-                    Guardar Producto en el Catálogo
+                    Guardar Producto
                 </button>
             </form>
 
             <div class="border-t border-slate-700 pt-3">
-                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Productos Registrados</h4>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Registrados</h4>
                 <div id="lista-productos-modal" class="max-h-40 overflow-y-auto space-y-2 pr-1">
-                    <p class="text-xs text-slate-500 text-center py-2">Cargando catálogo...</p>
+                    <p class="text-xs text-slate-500 text-center py-2">Cargando...</p>
                 </div>
             </div>
         </div>
@@ -175,14 +210,24 @@
                 document.getElementById('vista-lista').classList.add('hidden');
                 document.getElementById('vista-nuevo').classList.remove('hidden');
                 cargarProductosEnSelect();
+                cargarGruposEnSelect();
             }
+        }
+
+        // --- GESTIÓN DE MODALES ---
+        function abrirModalGrupos() {
+            document.getElementById('modal-grupos').classList.remove('hidden');
+            cargarCatalogoGruposModal();
+        }
+        function cerrarModalGrupos() {
+            document.getElementById('modal-grupos').classList.add('hidden');
+            document.getElementById('form-nuevo-grupo').reset();
         }
 
         function abrirModalProducto() {
             document.getElementById('modal-producto').classList.remove('hidden');
-            cargarCatalogoModal();
+            cargarCatalogoProductoModal();
         }
-
         function cerrarModalProducto() {
             document.getElementById('modal-producto').classList.add('hidden');
             document.getElementById('form-nuevo-producto').reset();
@@ -195,35 +240,47 @@
             document.getElementById('valor_cuota').value = valor.toFixed(2);
         }
 
+        // --- CARGAR PRODUCTOS Y GRUPOS EN SELECTS ---
         async function cargarProductosEnSelect() {
             const select = document.getElementById('producto_select');
             select.innerHTML = '<option value="">Seleccione un producto...</option>';
-
-            const { data, error } = await supabaseClient
-                .from('productos')
-                .select('id, modelo, precio_referencia')
-                .order('modelo', { ascending: true });
-
-            if (error) {
-                alert('Error al cargar productos: ' + error.message);
-                return;
-            }
-
+            const { data } = await supabaseClient.from('productos').select('id, modelo, precio_referencia').order('modelo');
             catalogoProductos = data || [];
-            catalogoProductos.forEach(prod => {
+            catalogoProductos.forEach(p => {
                 const opt = document.createElement('option');
-                opt.value = prod.id;
-                opt.textContent = `${prod.modelo} ($${prod.precio_referencia})`;
+                opt.value = p.id;
+                opt.textContent = `${p.modelo} ($${p.precio_referencia})`;
                 select.appendChild(opt);
             });
         }
 
-        function seleccionarProducto() {
-            const idSeleccionado = document.getElementById('producto_select').value;
-            const productoEncontrado = catalogoProductos.find(p => p.id == idSeleccionado);
+        async function cargarGruposEnSelect() {
+            const select = document.getElementById('grupo_select');
+            select.innerHTML = '<option value="">Seleccione grupo activo...</option>';
             
-            if (productoEncontrado) {
-                document.getElementById('precio_total').value = productoEncontrado.precio_referencia;
+            // Solo trae los grupos que estén marcados como activos
+            const { data } = await supabaseClient.from('grupos').select('nombre_grupo, activo').eq('activo', true).order('nombre_grupo');
+            
+            if(data && data.length > 0) {
+                data.forEach(g => {
+                    const opt = document.createElement('option');
+                    opt.value = g.nombre_grupo;
+                    opt.textContent = g.nombre_grupo;
+                    select.appendChild(opt);
+                });
+            } else {
+                const opt = document.createElement('option');
+                opt.value = "";
+                opt.textContent = "No hay grupos activos (Cree uno nuevo en Grupos)";
+                select.appendChild(opt);
+            }
+        }
+
+        function seleccionarProducto() {
+            const idSel = document.getElementById('producto_select').value;
+            const prod = catalogoProductos.find(p => p.id == idSel);
+            if (prod) {
+                document.getElementById('precio_total').value = prod.precio_referencia;
                 calcularCuota();
             } else {
                 document.getElementById('precio_total').value = '';
@@ -231,56 +288,92 @@
             }
         }
 
+        // --- ACCIONES DE CREACIÓN (GRUPOS Y PRODUCTOS) ---
+        async function guardarGrupo(e) {
+            e.preventDefault();
+            const nombre = document.getElementById('nombre_nuevo_grupo').value.trim();
+            const { error } = await supabaseClient.from('grupos').insert([{ nombre_grupo: nombre, activo: true }]);
+            if (error) {
+                alert('Error: ' + error.message);
+            } else {
+                alert('¡Grupo creado con éxito!');
+                document.getElementById('form-nuevo-grupo').reset();
+                cargarCatalogoGruposModal();
+            }
+        }
+
         async function guardarProducto(e) {
             e.preventDefault();
             const modelo = document.getElementById('nuevo_modelo').value;
             const precio = parseFloat(document.getElementById('nuevo_precio').value);
-
-            const { error } = await supabaseClient
-                .from('productos')
-                .insert([{ modelo: modelo, precio_referencia: precio }]);
-
+            const { error } = await supabaseClient.from('productos').insert([{ modelo: modelo, precio_referencia: precio }]);
             if (error) {
-                alert('Error al registrar producto: ' + error.message);
+                alert('Error: ' + error.message);
             } else {
-                alert('¡Producto agregado al catálogo con éxito!');
+                alert('¡Producto guardado!');
                 document.getElementById('form-nuevo-producto').reset();
-                cargarCatalogoModal();
+                cargarCatalogoProductoModal();
             }
         }
 
-        async function cargarCatalogoModal() {
-            const contenedor = document.getElementById('lista-productos-modal');
+        // --- CARGAR MODALES ---
+        async function cargarCatalogoGruposModal() {
+            const contenedor = document.getElementById('lista-grupos-modal');
             contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Cargando...</p>';
+            
+            // Consultamos los grupos y contamos cuántas ventas tiene cada uno
+            const { data: grupos } = await supabaseClient.from('grupos').select('*').order('nombre_grupo');
+            const { data: ventas } = await supabaseClient.from('ventas').select('grupo');
 
-            const { data, error } = await supabaseClient
-                .from('productos')
-                .select('id, modelo, precio_referencia')
-                .order('modelo', { ascending: true });
-
-            if (error) {
-                contenedor.innerHTML = '<p class="text-xs text-red-400 text-center">Error al cargar</p>';
-                return;
-            }
-
-            if (data.length === 0) {
-                contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">No hay productos registrados.</p>';
+            if (!grupos || grupos.length === 0) {
+                contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">No hay grupos creados.</p>';
                 return;
             }
 
             contenedor.innerHTML = '';
-            data.forEach(p => {
+            grupos.forEach(g => {
+                // Contar cuántas ventas pertenecen a este grupo
+                const inscritos = ventas ? ventas.filter(v => v.grupo === g.nombre_grupo).length : 0;
+                
+                // Si llegó a 10 y sigue activo, actualizamos automáticamente a falso en la BD
+                if (inscritos >= 10 && g.activo) {
+                    supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', g.nombre_grupo).then();
+                    g.activo = false;
+                }
+
                 const item = document.createElement('div');
                 item.className = "flex justify-between items-center bg-slate-900 border border-slate-700 p-2.5 rounded-xl text-xs";
                 item.innerHTML = `
-                    <span class="font-medium text-white">${p.modelo}</span>
-                    <span class="text-emerald-400 font-bold">$${p.precio_referencia}</span>
+                    <div>
+                        <span class="font-bold text-white">${g.nombre_grupo}</span>
+                        <p class="text-slate-400 text-[10px]">Inscritos: ${inscritos}/10</p>
+                    </div>
+                    <span class="px-2 py-1 rounded font-semibold ${g.activo ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-rose-950 text-rose-400 border border-rose-800'}">
+                        ${g.activo ? 'Activo' : 'Cupo LLeno'}
+                    </span>
                 `;
                 contenedor.appendChild(item);
             });
         }
 
-        // Cargar cuotas pendientes desde Supabase ordenadas por grupo
+        async function cargarCatalogoProductoModal() {
+            const contenedor = document.getElementById('lista-productos-modal');
+            contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Cargando...</p>';
+            const { data } = await supabaseClient.from('productos').select('modelo, precio_referencia').order('modelo');
+            if (!data || data.length === 0) {
+                contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Sin productos.</p>';
+                return;
+            }
+            contenedor.innerHTML = '';
+            data.forEach(p => {
+                const item = document.createElement('div');
+                item.className = "flex justify-between items-center bg-slate-900 border border-slate-700 p-2.5 rounded-xl text-xs";
+                item.innerHTML = `<span class="font-medium text-white">${p.modelo}</span><span class="text-emerald-400 font-bold">$${p.precio_referencia}</span>`;
+                contenedor.appendChild(item);
+            });
+        }
+
+        // --- CARGAR CUOTAS PENDIENTES ---
         async function cargarCuotasPendientes() {
             const contenedor = document.getElementById('lista-cuotas');
             contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Buscando cobros...</p>';
@@ -301,14 +394,14 @@
                 .limit(30);
 
             if (error) {
-                contenedor.innerHTML = `<p class="text-center text-xs text-red-400 py-4">Error al cargar: ${error.message}</p>`;
+                contenedor.innerHTML = `<p class="text-center text-xs text-red-400 py-4">Error: ${error.message}</p>`;
                 return;
             }
 
             document.getElementById('contador-pendientes').innerText = `${data.length} pendientes`;
 
             if (data.length === 0) {
-                contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-8">¡Excelente! No hay cuotas pendientes por cobrar.</p>';
+                contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-8">¡Excelente! No hay cuotas pendientes.</p>';
                 return;
             }
 
@@ -319,8 +412,8 @@
                 const producto = venta.productos;
                 const nombreGrupo = venta.grupo || 'General';
 
-                const textoRecordatorio = `Hola ${cliente.nombre_completo}, te recordamos que tienes pendiente la cuota N° ${cuota.numero_cuota} por un monto de $${cuota.monto_esperado} con vencimiento el ${cuota.fecha_vencimiento}. ¡Quedamos atentos a tu pago!`;
-                const textoConfirmacionPago = `Hola ${cliente.nombre_completo}, te confirmamos que hemos recibido exitosamente el pago de tu cuota N° ${cuota.numero_cuota} por un monto de $${cuota.monto_esperado}. ¡Muchas gracias por tu puntualidad!`;
+                const tRec = `Hola ${cliente.nombre_completo}, te recordamos tu cuota N° ${cuota.numero_cuota} por $${cuota.monto_esperado} con vencimiento el ${cuota.fecha_vencimiento}. ¡Atentos a tu pago!`;
+                const tCon = `Hola ${cliente.nombre_completo}, confirmamos recibido el pago de tu cuota N° ${cuota.numero_cuota} por $${cuota.monto_esperado}. ¡Gracias!`;
 
                 const card = document.createElement('div');
                 card.className = "bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md space-y-2";
@@ -348,10 +441,10 @@
                     </button>
 
                     <div class="grid grid-cols-2 gap-2 mt-2">
-                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent(textoRecordatorio)}" target="_blank" class="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
+                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent(tRec)}" target="_blank" class="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
                             <i data-lucide="message-circle" class="w-4 h-4 text-amber-400"></i> Recordar
                         </a>
-                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent(textoConfirmacionPago)}" target="_blank" class="bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-800/60 text-emerald-300 py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
+                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent(tCon)}" target="_blank" class="bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-800/60 text-emerald-300 py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
                             <i data-lucide="send" class="w-4 h-4 text-emerald-400"></i> Avisar Pago
                         </a>
                     </div>
@@ -361,11 +454,11 @@
             lucide.createIcons();
         }
 
-        // Guardar Venta asignando el grupo
+        // --- GUARDAR VENTA CON VALIDACIÓN DE CUPO ---
         async function guardarVenta(e) {
             e.preventDefault();
             
-            const grupoVenta = document.getElementById('venta_grupo').value.trim();
+            const grupoSeleccionado = document.getElementById('grupo_select').value;
             const n_orden = document.getElementById('n_orden').value;
             const nombre = document.getElementById('cliente_nombre').value;
             const telefono = document.getElementById('cliente_tel').value;
@@ -376,12 +469,22 @@
             const frecuencia = document.getElementById('frecuencia').value;
             const fechaInicio = document.getElementById('fecha_inicio').value;
 
-            if (!productoId) {
-                alert('Por favor selecciona un producto válido del catálogo.');
+            if (!grupoSeleccionado) {
+                alert('Debe seleccionar un grupo activo.');
                 return;
             }
 
             try {
+                // Verificar cuántos inscritos tiene este grupo actualmente
+                const { data: ventasActuales } = await supabaseClient.from('ventas').select('id').eq('grupo', grupoSeleccionado);
+                const totalInscritos = ventasActuales ? ventasActuales.length : 0;
+
+                if (totalInscritos >= 10) {
+                    alert('Este grupo ya alcanzó su cupo máximo de 10 personas y ha sido cerrado.');
+                    cargarGruposEnSelect();
+                    return;
+                }
+
                 // 1. Insertar Cliente
                 const { data: clienteData, error: errCliente } = await supabaseClient
                     .from('clientes')
@@ -390,11 +493,11 @@
                     .single();
                 if (errCliente) throw errCliente;
 
-                // 2. Insertar Venta con el Grupo indicado
+                // 2. Insertar Venta asociada al grupo
                 const { error: errVenta } = await supabaseClient
                     .from('ventas')
                     .insert([{
-                        grupo: grupoVenta,
+                        grupo: grupoSeleccionado,
                         numero_orden_entrega: n_orden,
                         cliente_id: clienteData.id,
                         producto_id: productoId,
@@ -407,9 +510,13 @@
                     }]);
                 if (errVenta) throw errVenta;
 
-                alert('¡Venta registrada con éxito en el grupo ' + grupoVenta + '!');
+                // Si al registrar esta venta el grupo llega exactamente a 10, lo cerramos de inmediato
+                if (totalInscritos + 1 >= 10) {
+                    await supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', grupoSeleccionado);
+                }
+
+                alert('¡Venta registrada con éxito en el ' + grupoSeleccionado + '!');
                 document.getElementById('form-venta').reset();
-                document.getElementById('venta_grupo').value = grupoVenta; // Mantiene el grupo sugerido para el siguiente registro
                 cambiarVista('lista');
 
             } catch (error) {
@@ -419,21 +526,9 @@
 
         async function marcarPagada(cuotaId) {
             if(!confirm('¿Confirmas que recibiste el pago de esta cuota?')) return;
-
-            const { error } = await supabaseClient
-                .from('cuotas')
-                .update({ 
-                    pagada: true, 
-                    fecha_pago: new Date().toISOString(),
-                    metodo_pago: 'Pago Móvil / Efectivo'
-                })
-                .eq('id', cuotaId);
-
-            if(error) {
-                alert('Error al actualizar: ' + error.message);
-            } else {
-                cargarCuotasPendientes();
-            }
+            const { error } = await supabaseClient.from('cuotas').update({ pagada: true, fecha_pago: new Date().toISOString() }).eq('id', cuotaId);
+            if(error) alert('Error: ' + error.message);
+            else cargarCuotasPendientes();
         }
 
         window.onload = () => {
