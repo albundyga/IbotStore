@@ -516,7 +516,7 @@
             const precioTotal = parseFloat(document.getElementById('precio_total').value);
             const cantCuotas = parseInt(document.getElementById('cant_cuotas').value);
             const valorCuota = parseFloat(document.getElementById('valor_cuota').value);
-            const frecuencia = document.getElementById('frecuencia').value;
+            const frecuencia = document.getElementById('frecuencia').value.toLowerCase();
             const fechaInicio = document.getElementById('fecha_inicio').value;
 
             if (!grupoSeleccionado) {
