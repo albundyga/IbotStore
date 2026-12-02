@@ -56,6 +56,10 @@
             <button onclick="abrirModalGrupos()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-400 px-2 py-2.5 rounded-xl text-[11px] font-medium flex flex-col items-center justify-center gap-1 shadow transition text-center">
                 <i data-lucide="layers" class="w-4 h-4"></i> Grupos
             </button>
+            <button onclick="abrirModalWhatsApp()" class="bg-slate-800 hover:bg-slate-700 border border-emerald-700/60 text-emerald-400 px-2 py-2.5 rounded-xl text-[11px] font-medium flex flex-col items-center justify-center gap-1 shadow transition text-center relative">
+                <span id="wa-dot-status" class="w-2 h-2 rounded-full bg-amber-400 absolute top-1.5 right-1.5" title="Estado de conexión"></span>
+                <i data-lucide="qr-code" class="w-4 h-4"></i> WhatsApp
+            </button>
         </aside>
 
         <!-- Contenido Central (Listados y Formularios) -->
@@ -171,6 +175,54 @@
             </div>
 
         </main>
+    </div>
+
+    <!-- MODAL PARA EVOLUTION API (ESTADO Y CÓDIGO QR WHATSAPP) -->
+    <div id="modal-whatsapp" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="qr-code" class="text-emerald-400"></i> Conexión WhatsApp API
+                </h3>
+                <button onclick="cerrarModalWhatsApp()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Estado actual de la instancia -->
+            <div class="bg-slate-900 border border-slate-700 p-3 rounded-xl flex justify-between items-center">
+                <div>
+                    <span class="text-[11px] text-slate-400 block">Instancia: <strong class="text-white" id="wa-instance-label">ibotstore</strong></span>
+                    <span id="wa-status-text" class="text-xs font-bold text-amber-400">Verificando estado...</span>
+                </div>
+                <button onclick="verificarEstadoWhatsApp()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 transition">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Estado
+                </button>
+            </div>
+
+            <!-- Contenedor del QR -->
+            <div class="bg-slate-900 border border-slate-700 p-4 rounded-xl flex flex-col items-center justify-center text-center space-y-3">
+                <div id="qr-container" class="w-52 h-52 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-center overflow-hidden p-2">
+                    <img id="qr-whatsapp" class="hidden w-full h-full object-contain rounded-lg" alt="Código QR WhatsApp" />
+                    <p id="qr-placeholder" class="text-xs text-slate-400 px-3">Presiona "Generar / Actualizar QR" si necesitas vincular el dispositivo.</p>
+                </div>
+
+                <button onclick="cargarQRWhatsApp()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-xl shadow transition text-xs flex items-center justify-center gap-2">
+                    <i data-lucide="scan-line" class="w-4 h-4"></i> Generar / Actualizar QR
+                </button>
+            </div>
+
+            <!-- Envío de prueba rápido -->
+            <div class="border-t border-slate-700 pt-3 space-y-2">
+                <label class="block text-[11px] font-medium text-slate-400">Prueba rápida de envío (Número con código país):</label>
+                <div class="flex gap-2">
+                    <input type="text" id="wa-test-phone" placeholder="Ej. 584141234567" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500">
+                    <button onclick="probarEnvioWhatsApp()" class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1 transition">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i> Probar
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- MODAL PARA BUSCAR CLIENTES -->
@@ -338,10 +390,195 @@
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5xampuaXJmZ25qcnZya3N3d3FoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMDMwNDIsImV4cCI6MjExMTU3OTA0Mn0.2OMbxsJPW8UFXaXnm0jolMlsdnH5kpcYho9QNXlhCUQ';
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+        // --- CONFIGURACIÓN EVOLUTION API (Valores por defecto respaldados por tabla whatsapp_config) ---
+        let EVOLUTION_URL = 'http://3.137.213.50:8080';
+        let EVOLUTION_APIKEY = '*130415475';
+        let INSTANCE_NAME = 'ibotstore';
+        let whatsappConfigId = null;
+
         let catalogoProductos = [];
 
         lucide.createIcons();
         document.getElementById('fecha_inicio').valueAsDate = new Date();
+
+        // Cargar configuración de Evolution API desde Supabase
+        async function inicializarConfigWhatsApp() {
+            try {
+                const { data } = await supabaseClient
+                    .from('whatsapp_config')
+                    .select('*')
+                    .limit(1)
+                    .single();
+
+                if (data) {
+                    whatsappConfigId = data.id;
+                    EVOLUTION_URL = data.api_url;
+                    EVOLUTION_APIKEY = data.api_key;
+                    INSTANCE_NAME = data.instance_name;
+                    document.getElementById('wa-instance-label').innerText = INSTANCE_NAME;
+                }
+                verificarEstadoWhatsApp();
+            } catch (e) {
+                console.warn('Usando configuración local de Evolution API:', e);
+            }
+        }
+
+        // Abrir y cerrar modal de WhatsApp
+        function abrirModalWhatsApp() {
+            document.getElementById('modal-whatsapp').classList.remove('hidden');
+            verificarEstadoWhatsApp();
+        }
+
+        function cerrarModalWhatsApp() {
+            document.getElementById('modal-whatsapp').classList.add('hidden');
+        }
+
+        // Verificar estado de la instancia en Evolution API y actualizar Supabase
+        async function verificarEstadoWhatsApp() {
+            const statusText = document.getElementById('wa-status-text');
+            const dotStatus = document.getElementById('wa-dot-status');
+            if (statusText) {
+                statusText.innerText = 'Consultando API...';
+                statusText.className = 'text-xs font-bold text-amber-400';
+            }
+
+            try {
+                const res = await fetch(`${EVOLUTION_URL}/instance/connectionState/${INSTANCE_NAME}`, {
+                    method: 'GET',
+                    headers: { 'apikey': EVOLUTION_APIKEY }
+                });
+                const data = await res.json();
+                const estado = data?.instance?.state || data?.state || 'close';
+                const conectado = estado === 'open';
+
+                if (conectado) {
+                    if (statusText) {
+                        statusText.innerText = 'Conectado (En línea)';
+                        statusText.className = 'text-xs font-bold text-emerald-400';
+                    }
+                    if (dotStatus) dotStatus.className = 'w-2 h-2 rounded-full bg-emerald-400 absolute top-1.5 right-1.5';
+                    
+                    // Ocultar QR si ya está vinculado
+                    const imgEl = document.getElementById('qr-whatsapp');
+                    const phEl = document.getElementById('qr-placeholder');
+                    if (imgEl && phEl) {
+                        imgEl.classList.add('hidden');
+                        phEl.classList.remove('hidden');
+                        phEl.innerText = '✅ Dispositivo vinculado correctamente.';
+                    }
+                } else {
+                    if (statusText) {
+                        statusText.innerText = `Desconectado (${estado})`;
+                        statusText.className = 'text-xs font-bold text-rose-400';
+                    }
+                    if (dotStatus) dotStatus.className = 'w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5';
+                }
+
+                // Sincronizar estado en Supabase
+                if (whatsappConfigId) {
+                    await supabaseClient
+                        .from('whatsapp_config')
+                        .update({ is_connected: conectado, updated_at: new Date().toISOString() })
+                        .eq('id', whatsappConfigId);
+                }
+
+                return conectado;
+            } catch (err) {
+                console.error('Error verificando estado de Evolution API:', err);
+                if (statusText) {
+                    statusText.innerText = 'Sin respuesta del servidor (Revisa puerto 8080 / HTTPS)';
+                    statusText.className = 'text-xs font-bold text-rose-400';
+                }
+                if (dotStatus) dotStatus.className = 'w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5';
+                return false;
+            }
+        }
+
+        // Generar y mostrar el Código QR en el modal
+        async function cargarQRWhatsApp() {
+            const imgElement = document.getElementById('qr-whatsapp');
+            const placeholder = document.getElementById('qr-placeholder');
+            if (!imgElement || !placeholder) return;
+
+            imgElement.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+            placeholder.innerText = 'Generando código QR...';
+
+            try {
+                const res = await fetch(`${EVOLUTION_URL}/instance/connect/${INSTANCE_NAME}`, {
+                    method: 'GET',
+                    headers: { 'apikey': EVOLUTION_APIKEY }
+                });
+                const data = await res.json();
+
+                if (data.base64) {
+                    imgElement.src = data.base64;
+                    imgElement.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                } else if (data.instance?.state === 'open' || data.state === 'open') {
+                    placeholder.innerText = '✅ ¡WhatsApp ya está conectado y activo!';
+                    verificarEstadoWhatsApp();
+                } else {
+                    placeholder.innerText = 'No se recibió código QR. Verifica la instancia en AWS.';
+                }
+            } catch (err) {
+                console.error('Error al obtener QR de Evolution API:', err);
+                placeholder.innerText = 'Error de conexión con Evolution API.';
+            }
+        }
+
+        // Enviar mensaje vía Evolution API + Log en Supabase (con respaldo a WhatsApp Web si falla)
+        async function enviarMensajeWhatsAppAPI(telefono, texto, tipo = 'recordatorio_cuota') {
+            let numeroLimpio = telefono.replace(/\D/g, '');
+            if (numeroLimpio.startsWith('0')) {
+                numeroLimpio = '58' + numeroLimpio.substring(1);
+            }
+
+            try {
+                const response = await fetch(`${EVOLUTION_URL}/message/sendText/${INSTANCE_NAME}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': EVOLUTION_APIKEY
+                    },
+                    body: JSON.stringify({
+                        number: numeroLimpio,
+                        text: texto
+                    })
+                });
+
+                const result = await response.json();
+
+                await supabaseClient.from('whatsapp_logs').insert([{
+                    cliente_telefono: numeroLimpio,
+                    mensaje: texto,
+                    tipo: tipo,
+                    estado: response.ok ? 'enviado' : 'error',
+                    respuesta_api: result
+                }]);
+
+                if (response.ok) {
+                    alert('✅ Mensaje enviado automáticamente por WhatsApp.');
+                    return true;
+                } else {
+                    throw new Error(result?.message || 'Error en respuesta de API');
+                }
+            } catch (error) {
+                console.warn('Fallo envío automático vía API, abriendo WhatsApp Web como respaldo:', error);
+                window.open(`https://api.whatsapp.com/send?phone=${numeroLimpio}&text=${encodeURIComponent(texto)}`, '_blank');
+                return false;
+            }
+        }
+
+        // Botón de prueba dentro del modal WhatsApp
+        async function probarEnvioWhatsApp() {
+            const tel = document.getElementById('wa-test-phone').value.trim();
+            if (!tel) {
+                alert('Ingresa un número de teléfono para la prueba.');
+                return;
+            }
+            await enviarMensajeWhatsAppAPI(tel, '🚀 *IbotStore*: Prueba de conexión exitosa con Evolution API.', 'prueba');
+        }
 
         // Función para cargar automáticamente el número de commits de GitHub en la versión
         async function cargarVersionGit() {
@@ -694,8 +931,8 @@
                 const producto = venta.productos;
                 const nombreGrupo = venta.grupo || 'General';
 
-                const tRec = `Hola ${cliente.nombre_completo}, te recordamos tu cuota N° ${cuota.numero_cuota} por $${cuota.monto_esperado} con vencimiento el ${cuota.fecha_vencimiento}. ¡Atentos a tu pago!`;
-                const tCon = `Hola ${cliente.nombre_completo}, confirmamos recibido el pago de tu cuota N° ${cuota.numero_cuota} por $${cuota.monto_esperado}. ¡Gracias!`;
+                const tRec = `🔔 *IbotStore - Recordatorio de Cuota*\n\nHola *${cliente.nombre_completo}*, te recordamos tu cuota N° *${cuota.numero_cuota}* por *$${cuota.monto_esperado}* con vencimiento el *${cuota.fecha_vencimiento}*.\n¡Atentos a tu pago!`;
+                const tCon = `✅ *IbotStore - Pago Recibido*\n\nHola *${cliente.nombre_completo}*, confirmamos recibido el pago de tu cuota N° *${cuota.numero_cuota}* por *$${cuota.monto_esperado}*.\n¡Gracias por tu puntualidad!`;
 
                 const card = document.createElement('div');
                 card.className = "bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md space-y-2";
@@ -723,12 +960,12 @@
                     </button>
 
                     <div class="grid grid-cols-2 gap-2 mt-2">
-                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent(tRec)}" target="_blank" class="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
+                        <button onclick="enviarMensajeWhatsAppAPI('${cliente.telefono_whatsapp}', ${JSON.stringify(tRec)}, 'recordatorio_cuota')" class="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition cursor-pointer">
                             <i data-lucide="message-circle" class="w-4 h-4 text-amber-400"></i> Recordar
-                        </a>
-                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent(tCon)}" target="_blank" class="bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-800/60 text-emerald-300 py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
+                        </button>
+                        <button onclick="enviarMensajeWhatsAppAPI('${cliente.telefono_whatsapp}', ${JSON.stringify(tCon)}, 'confirmacion_pago')" class="bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-800/60 text-emerald-300 py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition cursor-pointer">
                             <i data-lucide="send" class="w-4 h-4 text-emerald-400"></i> Avisar Pago
-                        </a>
+                        </button>
                     </div>
                 `;
                 contenedor.appendChild(card);
@@ -871,6 +1108,7 @@
                 document.getElementById('texto_bienvenida').value = mensajeBienvenida;
                 document.getElementById('texto_contrato').value = contratoTexto;
 
+                window.ultimoTelefonoContrato = telefono;
                 window.linkWhatsAppGlobal = `https://api.whatsapp.com/send?phone=${telefono}&text=${encodeURIComponent(mensajeBienvenida)}`;
 
                 document.getElementById('modal-contrato').classList.remove('hidden');
@@ -919,8 +1157,11 @@
             alert('¡Mensaje y detalles copiados al portapapeles!');
         }
 
-        function enviarWhatsAppContrato() {
-            if (window.linkWhatsAppGlobal) {
+        async function enviarWhatsAppContrato() {
+            const mensaje = document.getElementById('texto_bienvenida').value;
+            if (window.ultimoTelefonoContrato && mensaje) {
+                await enviarMensajeWhatsAppAPI(window.ultimoTelefonoContrato, mensaje, 'bienvenida_contrato');
+            } else if (window.linkWhatsAppGlobal) {
                 window.open(window.linkWhatsAppGlobal, '_blank');
             }
         }
@@ -935,6 +1176,7 @@
         window.onload = () => {
             cargarCuotasPendientes();
             cargarVersionGit();
+            inicializarConfigWhatsApp();
         };
     </script>
 </body>
