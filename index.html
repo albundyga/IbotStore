@@ -8,9 +8,12 @@
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- SDK de Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- html2pdf.js para exportar el contrato a PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <!-- Iconos Lucide -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
+        /* Estilos limpios para el documento PDF oculto */
         #contrato-pdf-template {
             font-family: 'Times New Roman', Times, serif;
             font-size: 11pt;
@@ -25,9 +28,12 @@
 
     <!-- Header / Barra Superior con Logo Ancho y Versión a la Derecha -->
     <header class="bg-slate-800 border-b border-slate-700 px-4 py-3 sticky top-0 z-50 flex justify-between items-center shadow-md">
+        <!-- Logo de IbotStore (mínimo una cuarta parte del ancho) -->
         <div class="flex items-center w-1/4 min-w-[110px]">
             <img src="logo.png" alt="IbotStore Logo" class="w-full max-w-[160px] h-auto rounded-lg object-contain bg-slate-900/50 p-1 border border-slate-700">
         </div>
+
+        <!-- Versión en la esquina superior derecha -->
         <div>
             <span id="version-app" class="text-[10px] bg-slate-900 text-emerald-400 px-2.5 py-1 rounded border border-slate-700 font-mono shadow-inner" title="Versión de control de cambios">v2.x</span>
         </div>
@@ -72,80 +78,80 @@
             <!-- VISTA 2: FORMULARIO NUEVA VENTA -->
             <div id="vista-nuevo" class="hidden space-y-4">
                 <div class="flex items-center justify-between mb-2">
-                    <h2 class="text-base font-bold text-white">Registrar Venta</h2>
+                    <h2 class="text-base font-bold text-white">Registrar Nueva Venta</h2>
                     <button onclick="cambiarVista('lista')" class="text-slate-400 hover:text-white text-xs">Cancelar</button>
                 </div>
 
-                <form id="form-venta" onsubmit="guardarVenta(event)" class="bg-slate-800 border border-slate-700 p-3.5 rounded-2xl space-y-3.5 shadow-xl">
+                <form id="form-venta" onsubmit="guardarVenta(event)" class="bg-slate-800 border border-slate-700 p-4 rounded-2xl space-y-4 shadow-xl">
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Grupo / Tanda (Cupo máx. 10)</label>
-                        <select id="grupo_select" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500">
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Seleccionar Grupo / Tanda (Cupo máx. 10)</label>
+                        <select id="grupo_select" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
                             <option value="">Cargando grupos activos...</option>
                         </select>
                     </div>
 
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Número de Orden / Entrega</label>
-                        <input type="number" id="n_orden" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="Ej. 1">
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Número de Orden / Entrega</label>
+                        <input type="number" id="n_orden" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. 1">
                     </div>
 
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Nombre Completo del Participante</label>
-                        <input type="text" id="cliente_nombre" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="Nombre y Apellido">
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Nombre Completo del Participante</label>
+                        <input type="text" id="cliente_nombre" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Nombre y Apellido">
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[11px] font-medium text-slate-300 mb-1">Cédula</label>
-                            <input type="text" id="cliente_cedula" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="V-12345678">
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Cédula de Identidad</label>
+                            <input type="text" id="cliente_cedula" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="V-12345678">
                         </div>
                         <div>
-                            <label class="block text-[11px] font-medium text-slate-300 mb-1">WhatsApp</label>
-                            <input type="text" id="cliente_tel" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="58414...">
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Teléfono WhatsApp</label>
+                            <input type="text" id="cliente_tel" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="584141234567">
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Dirección Física de Domicilio</label>
-                        <textarea id="cliente_direccion" required rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="Urbanización, Calle, Casa/Apto, Municipio, Estado"></textarea>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Dirección Física de Domicilio</label>
+                        <textarea id="cliente_direccion" required rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Urbanización, Calle, Casa/Apto, Municipio, Estado"></textarea>
                     </div>
 
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Correo Electrónico (Email)</label>
-                        <input type="email" id="cliente_email" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="cliente@correo.com">
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Correo Electrónico (Email)</label>
+                        <input type="email" id="cliente_email" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="cliente@correo.com">
                     </div>
 
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Foto de Cédula</label>
-                        <input type="file" id="cliente_foto_file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-white text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[10px] file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500">
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Foto del Documento de Identidad (Cédula)</label>
+                        <input type="file" id="cliente_foto_file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500">
                     </div>
 
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Seleccionar Producto</label>
-                        <select id="producto_select" required onchange="seleccionarProducto()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500">
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Seleccionar Producto del Catálogo</label>
+                        <select id="producto_select" required onchange="seleccionarProducto()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
                             <option value="">Cargando productos...</option>
                         </select>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[11px] font-medium text-slate-300 mb-1">Precio Total ($)</label>
-                            <input type="number" step="0.01" id="precio_total" required oninput="calcularCuota()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="250.00">
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Precio Total ($)</label>
+                            <input type="number" step="0.01" id="precio_total" required oninput="calcularCuota()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="250.00">
                         </div>
                         <div>
-                            <label class="block text-[11px] font-medium text-slate-300 mb-1">Cant. Cuotas</label>
-                            <input type="number" id="cant_cuotas" value="10" required oninput="calcularCuota()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-emerald-500">
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Cant. Cuotas</label>
+                            <input type="number" id="cant_cuotas" value="10" required oninput="calcularCuota()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[11px] font-medium text-slate-300 mb-1">Valor Cuota ($)</label>
-                            <input type="number" step="0.01" id="valor_cuota" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-emerald-400" readonly>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Valor de la Cuota ($)</label>
+                            <input type="number" step="0.01" id="valor_cuota" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm bg-slate-950 font-bold text-emerald-400" readonly>
                         </div>
                         <div>
-                            <label class="block text-[11px] font-medium text-slate-300 mb-1">Frecuencia</label>
-                            <select id="frecuencia" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-emerald-500">
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Frecuencia</label>
+                            <select id="frecuencia" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
                                 <option value="Quincenal">Quincenal</option>
                                 <option value="Mensual">Mensual</option>
                                 <option value="Semanal">Semanal</option>
@@ -154,12 +160,12 @@
                     </div>
 
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Fecha de la 1era Cuota / Inicio</label>
-                        <input type="date" id="fecha_inicio" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500">
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Fecha de la 1era Cuota / Inicio</label>
+                        <input type="date" id="fecha_inicio" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
                     </div>
 
-                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl shadow-lg transition flex items-center justify-center gap-2 mt-3 text-xs">
-                        <i data-lucide="save" class="w-4 h-4"></i> Guardar Venta y Contrato
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 mt-4">
+                        <i data-lucide="save" class="w-5 h-5"></i> Guardar Venta y Generar Contrato
                     </button>
                 </form>
             </div>
@@ -416,7 +422,7 @@
             const { data, error } = await supabaseClient
                 .from('clientes')
                 .select(`
-                    id, nombre_completo, cedula, telefono_whatsapp, direccion,
+                    id, nombre_completo, cedula, telefono_whatsapp, direccion, foto_cedula,
                     ventas (
                         grupo, numero_orden_entrega, estado,
                         productos ( modelo ),
@@ -441,13 +447,8 @@
                 const card = document.createElement('div');
                 card.className = "bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2";
                 
-                // 1 Limpiar el teléfono para que solo queden dígitos (evita error en cliente.html)
-                // 1 const telLimpio = cliente.telefono_whatsapp ? cliente.telefono_whatsapp.replace(/[^0-9]/g, '') : '';
-		// 2 Limpiar el numero de teléfono para extraer estrictamente los dígitos (ej: +584144630377 -> 584144630377)
-		// 2 const telLimpio = cliente.telefono_whatsapp ? cliente.telefono_whatsapp.replace(/\D/g, '') : '';
-		// 3 Limpiar el teléfono manteniendo el signo + y los dígitos
-		const telLimpio = cliente.telefono_whatsapp ? cliente.telefono_whatsapp.trim().replace(/\s+/g, '') : '';
-
+                // Codificar el teléfono para la URL
+                const telCodificado = encodeURIComponent(cliente.telefono_whatsapp);
 
                 let htmlVentas = '';
                 if (cliente.ventas && cliente.ventas.length > 0) {
@@ -461,7 +462,7 @@
                                     <span>Cuotas pendientes: ${cuotasPendientes}</span>
                                 </div>
                                 <p class="text-slate-300">Producto: ${prodModelo}</p>
-                                <a href="https://albundyga.github.io/IbotStore/cliente.html?tel=${telLimpio}" target="_blank" class="text-sky-400 hover:underline text-[10px] block mt-1">
+                                <a href="https://albundyga.github.io/IbotStore/cliente.html?tel=${telCodificado}" target="_blank" class="text-sky-400 hover:underline text-[10px] block mt-1">
                                     🔗 Ver portal del cliente
                                 </a>
                             </div>
@@ -477,9 +478,14 @@
                             <h4 class="font-bold text-white text-xs">${cliente.nombre_completo}</h4>
                             <p class="text-[10px] text-slate-400">Cédula: ${cliente.cedula || 'N/D'} | Tel: ${cliente.telefono_whatsapp}</p>
                         </div>
-                        <a href="https://api.whatsapp.com/send?phone=${telLimpio}&text=${encodeURIComponent('Hola ' + cliente.nombre_completo + ', nos comunicamos de IbotStore.')}" target="_blank" class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1">
-                            💬 Chat
-                        </a>
+                        <div class="flex gap-1.5">
+                            <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent('Hola ' + cliente.nombre_completo + ', nos comunicamos de IbotStore.')}" target="_blank" class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1">
+                                💬 Chat
+                            </a>
+                            <button onclick="eliminarClienteCompleto('${cliente.id}', '${cliente.foto_cedula || ''}')" class="bg-rose-950 text-rose-400 border border-rose-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-rose-900 transition" title="Eliminar cliente y datos">
+                                🗑️
+                            </button>
+                        </div>
                     </div>
                     <div class="mt-1">
                         <span class="text-[10px] text-slate-400 block">Dir: ${cliente.direccion || 'N/D'}</span>
@@ -488,6 +494,37 @@
                 `;
                 contenedor.appendChild(card);
             });
+        }
+
+        // Función para eliminar cliente en cascada y limpiar foto en Storage
+        async function eliminarClienteCompleto(clienteId, fotoUrl) {
+            if (!confirm('¿Estás seguro de eliminar este cliente y todos sus datos asociados (ventas, cuotas y fotos)?')) return;
+
+            try {
+                // 1. Si tiene foto en el Storage, la borramos primero
+                if (fotoUrl) {
+                    const partesUrl = fotoUrl.split('/');
+                    const nombreArchivo = partesUrl[partesUrl.length - 1];
+                    
+                    await supabaseClient.storage
+                        .from('cedulas')
+                        .remove([nombreArchivo]);
+                }
+
+                // 2. Borrar al cliente de la tabla 'clientes' (con CASCADE en Supabase se borran sus ventas y cuotas)
+                const { error } = await supabaseClient
+                    .from('clientes')
+                    .delete()
+                    .eq('id', clienteId);
+
+                if (error) throw error;
+
+                alert('Cliente y datos asociados eliminados correctamente.');
+                buscarClienteFiltro(); // Actualizar listado del buscador
+
+            } catch (err) {
+                alert('Error al eliminar el cliente: ' + err.message);
+            }
         }
 
         function cerrarModalContrato() {
@@ -656,7 +693,6 @@
                 const cliente = venta.clientes;
                 const producto = venta.productos;
                 const nombreGrupo = venta.grupo || 'General';
-                const telLimpioCard = cliente.telefono_whatsapp ? cliente.telefono_whatsapp.replace(/[^0-9]/g, '') : '';
 
                 const tRec = `Hola ${cliente.nombre_completo}, te recordamos tu cuota N° ${cuota.numero_cuota} por $${cuota.monto_esperado} con vencimiento el ${cuota.fecha_vencimiento}. ¡Atentos a tu pago!`;
                 const tCon = `Hola ${cliente.nombre_completo}, confirmamos recibido el pago de tu cuota N° ${cuota.numero_cuota} por $${cuota.monto_esperado}. ¡Gracias!`;
@@ -687,10 +723,10 @@
                     </button>
 
                     <div class="grid grid-cols-2 gap-2 mt-2">
-                        <a href="https://api.whatsapp.com/send?phone=${telLimpioCard}&text=${encodeURIComponent(tRec)}" target="_blank" class="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
+                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent(tRec)}" target="_blank" class="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
                             <i data-lucide="message-circle" class="w-4 h-4 text-amber-400"></i> Recordar
                         </a>
-                        <a href="https://api.whatsapp.com/send?phone=${telLimpioCard}&text=${encodeURIComponent(tCon)}" target="_blank" class="bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-800/60 text-emerald-300 py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
+                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent(tCon)}" target="_blank" class="bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-800/60 text-emerald-300 py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
                             <i data-lucide="send" class="w-4 h-4 text-emerald-400"></i> Avisar Pago
                         </a>
                     </div>
@@ -747,6 +783,7 @@
                     fotoUrl = publicURL.publicUrl;
                 }
 
+                // 1. Insertar Cliente
                 const { data: clienteData, error: errCliente } = await supabaseClient
                     .from('clientes')
                     .insert([{ 
@@ -761,6 +798,7 @@
                     .single();
                 if (errCliente) throw errCliente;
 
+                // 2. Insertar Venta
                 const { data: ventaData, error: errVenta } = await supabaseClient
                     .from('ventas')
                     .insert([{
@@ -779,6 +817,7 @@
                     .single();
                 if (errVenta) throw errVenta;
 
+                // 3. Generar cuotas automáticamente
                 let cuotasRows = [];
                 let fechaBase = new Date(fechaInicio + 'T00:00:00');
                 
@@ -810,6 +849,7 @@
                 const prodObj = catalogoProductos.find(p => p.id == productoId);
                 const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
 
+                // Llenar datos en la plantilla oculta para el PDF
                 document.getElementById('pdf-parrafo-intro').innerHTML = `Entre los ciudadanos: <strong>FREDDALY NOEMI BETSABE AGUILAR LOPEZ</strong> titular de la Cédula de Identidad <strong>V- 29.660.089</strong>, mayor de edad, de nacionalidad venezolana, domiciliado En Urb. Las Riberas, Carretera Nacional San Juan La Villa, Calle Paragüitas No.57, Municipio Zamora, Estado Aragua, Venezuela, civilmente hábil, quien en lo sucesivo y a los efectos de este contrato se denominará <strong>EL ACREEDOR</strong>, por una parte, y por la otra <strong>${nombre}</strong>, titular de la Cédula de Identidad <strong>${cedula}</strong>, mayor de edad, de nacionalidad venezolana, domiciliado(a) en: <strong>${direccion}</strong>, civilmente hábil, quien a los mismos efectos del presente contrato se denominará <strong>EL(LA) DEUDOR(A)</strong>, deciden celebrar el presente contrato de <strong>COMPRA PROGRAMADA</strong>, que se regirá bajo las siguientes cláusulas:`;
                 
                 document.getElementById('pdf-modelo').innerText = nombreModelo;
@@ -823,6 +863,7 @@
                 document.getElementById('pdf-firma-nombre').innerText = nombre;
                 document.getElementById('pdf-firma-cedula').innerText = cedula;
 
+                // Generar textos para la vista de texto / WhatsApp
                 const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
 
                 const contratoTexto = `CONTRATO DE COMPRA PROGRAMADA\n\nEntre los ciudadanos: FREDDALY NOEMI BETSABE AGUILAR LOPEZ titular de la Cédula de Identidad V- 29.660.089...\n\n(Ver documento PDF oficial generado para impresión y firma).`;
@@ -842,6 +883,7 @@
         }
 
         function descargarPDF() {
+            // Mostrar la plantilla oculta temporalmente para imprimir
             const plantilla = document.getElementById('contrato-pdf-wrapper');
             plantilla.style.position = 'fixed';
             plantilla.style.left = '0';
@@ -853,13 +895,16 @@
             plantilla.style.padding = '40px';
             plantilla.style.overflow = 'auto';
 
+            // Ocultar el resto de la interfaz para que solo salga el contrato
             document.querySelectorAll('body > *:not(#contrato-pdf-wrapper)').forEach(el => {
                 el.dataset.displayOriginal = el.style.display;
                 el.style.display = 'none';
             });
 
+            // Llamar a la impresión nativa (Guardar como PDF)
             window.print();
 
+            // Restaurar la interfaz y volver a ocultar la plantilla
             document.querySelectorAll('body > *:not(#contrato-pdf-wrapper)').forEach(el => {
                 el.style.display = el.dataset.displayOriginal || '';
             });
