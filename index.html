@@ -8,8 +8,21 @@
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- SDK de Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- html2pdf.js para exportar el contrato a PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <!-- Iconos Lucide -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Estilos limpios para el documento PDF oculto */
+        #contrato-pdf-template {
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 11pt;
+            line-height: 1.5;
+            color: #000;
+            background: #fff;
+            padding: 20px;
+        }
+    </style>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen pb-20">
 
@@ -153,7 +166,7 @@
         <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col space-y-4 shadow-2xl">
             <div class="flex justify-between items-center border-b border-slate-700 pb-3">
                 <h3 class="font-bold text-base text-white flex items-center gap-2">
-                    <i data-lucide="file-text" class="text-emerald-400"></i> Contrato de Compra Programada
+                    <i data-lucide="file-text" class="text-emerald-400"></i> Contrato y Bienvenida
                 </h3>
                 <button onclick="cerrarModalContrato()" class="text-slate-400 hover:text-white">
                     <i data-lucide="x" class="w-5 h-5"></i>
@@ -167,19 +180,54 @@
                 </div>
                 <div>
                     <label class="font-semibold text-slate-300 block mb-1">Texto del Contrato Oficial:</label>
-                    <textarea id="texto_contrato" rows="14" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-slate-200 text-xs focus:outline-none font-mono"></textarea>
+                    <textarea id="texto_contrato" rows="12" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-slate-200 text-xs focus:outline-none font-mono"></textarea>
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-700">
-                <button onclick="copiarContrato()" class="bg-slate-700 hover:bg-slate-600 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-1.5 transition text-xs">
-                    <i data-lucide="copy" class="w-4 h-4"></i> Copiar Todo
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-700">
+                <button onclick="descargarPDF()" class="bg-sky-600 hover:bg-sky-500 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-1 transition text-xs shadow">
+                    <i data-lucide="download" class="w-4 h-4"></i> Descargar PDF
                 </button>
-                <button id="btn-enviar-wa" onclick="enviarWhatsAppContrato()" class="bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-1.5 transition text-xs shadow">
-                    <i data-lucide="send" class="w-4 h-4"></i> Enviar por WhatsApp
+                <button onclick="copiarContrato()" class="bg-slate-700 hover:bg-slate-600 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-1 transition text-xs">
+                    <i data-lucide="copy" class="w-4 h-4"></i> Copiar
+                </button>
+                <button id="btn-enviar-wa" onclick="enviarWhatsAppContrato()" class="bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-1 transition text-xs shadow">
+                    <i data-lucide="send" class="w-4 h-4"></i> WhatsApp
                 </button>
             </div>
         </div>
+    </div>
+
+    <!-- PLANTILLA OCULTA PARA GENERAR EL PDF CON DISEÑO FORMAL -->
+    <div id="contrato-pdf-template" class="hidden">
+        <h2 style="text-align: center; font-weight: bold; font-size: 14pt; text-transform: uppercase; margin-bottom: 20px; border-bottom: 1px solid #000; padding-bottom: 5px;">CONTRATO DE COMPRA PROGRAMADA</h2>
+        <p id="pdf-parrafo-intro" style="text-align: justify; margin-bottom: 12px;"></p>
+        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLAUSULA PRIMERA: Objeto del Contrato:</strong> EL ACREEDOR ofrece en venta un Equipo de Telefonía Móvil Celular Marca/Modelo: <span id="pdf-modelo"></span>; de segunda mano totalmente funcional y operativo, en excelentes condiciones de apariencia a EL(LA) DEUDOR(A) bajo la figura de COMPRA PROGRAMADA.</p>
+        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLAUSULA SEGUNDA: Términos de Pago:</strong> EL(LA) DEUDOR(A) pagará de manera <span id="pdf-frecuencia"></span> y consecutiva, durante un período de <span id="pdf-cuotas"></span> cuotas cada una de US$<span id="pdf-valor-cuota"></span>; hasta completar un total de US$<span id="pdf-precio"></span>, sin menoscabo de lo establecido en el ORDINAL B de la CLAUSULA DECIMA del presente contrato.</p>
+        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA TERCERA: De la Adjudicación:</strong> EL ACREEDOR realizará las adjudicaciones de fecha de entrega a su total discreción dentro del período estipulado de pago de las cuotas consecutivas.</p>
+        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA CUARTA: De la Entrega:</strong> En la fecha designada en la cláusula anterior, se hará entrega del equipo descrito en la Cláusula Primera a EL(LA) DEUDOR(A), el cual recibirá bajo la figura de venta bajo reserva de dominio, imputándose las cuotas pagadas como saldo inicial, y fijándose las cuotas restantes como saldo pendiente bajo las condiciones arriba descritas. EL(LA) DEUDOR(A) podrá seleccionar el color de su preferencia de los que se encuentren disponibles al momento de la entrega.</p>
+        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA QUINTA:</strong> Ambas partes convienen que el incumplimiento de cualquiera de los pagos por parte de EL(LA) DEUDOR(A), faculta a EL ACREEDOR a considerar resuelto el contrato de pleno derecho e, igualmente, se autoriza a EL ACREEDOR a (en caso que se haya materializado la entrega) recuperar la posesión del objeto de este contrato, sin aviso, notificaciones o trámites de ninguna naturaleza. En este caso, las cuotas pagadas por parte de EL(LA) DEUDOR(A), dada la naturaleza propia del bien vendido, quedarán a favor de EL ACREEDOR, como indemnización y/o compensación por el uso y disfrute del mismo.</p>
+        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA SEXTA: Forma De Pago:</strong> Los pagos de las cuotas se realizarán en efectivo en divisas de los EEUU de Norteamérica en las fechas previstas en la CLAUSULA SEGUNDA del presente contrato. EL ACREEDOR emitirá un recibo a los efectos indicando: Nombre y Número de Cédula de EL(LA) DEUDOR(A), fecha, número de cuota y monto en números y en letras, y lo firmará como constancia de haberlo recibido a su entera satisfacción.</p>
+        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA SÉPTIMA:</strong> Al recibir el pago de la última cuota, EL ACREEDOR queda obligado a entregar factura o nota de entrega a beneficio de EL(LA) DEUDOR(A) sin que medie solicitud del interesado.</p>
+        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA OCTAVA: Garantía:</strong> El ACREEDOR hará entrega de un Equipo Usado con una garantía de 85 días continuos a partir de la fecha de su entrega. En caso de reclamos, EL(LA) DEUDOR(A) consignará el equipo a EL ACREEDOR con descripción por escrito.</p>
+        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA NOVENA:</strong> En caso que EL(LA) DEUDOR(A) hubiese recibido el bien y el mismo sufriese daños o pérdida por causas de fuerza mayor o caso fortuito (robo, hurto, siniestros, etc.), el mismo se obliga a seguir pagando los montos adeudados hasta la culminación de los compromisos adquiridos.</p>
+        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLAUSULA DECIMA: Fuerza Mayor:</strong> En caso de variaciones en las listas de precios oficiales por parte de distribuidores, implicará un ajuste en el valor final que deberá pagar EL(LA) DEUDOR(A) prorrateado en las cuotas pendientes.</p>
+        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLAUSULA DECIMOPRIMERA: Notificaciones:</strong> Domicilio en Villa de Cura, Estado Aragua. Notificaciones electrónicas. EL(LA) DEUDOR(A): WhatsApp <span id="pdf-tel"></span> / Correo: <span id="pdf-email"></span>. EL ACREEDOR: WhatsApp 58-424-3752291 / Correo: lopeznoemi1219@gmail.com.</p>
+        <p style="text-align: justify; margin-bottom: 16px;"><strong>CLAUSULA DECIMOSEGUNDA:</strong> Se elige como fecha de inicio de pago de las cuotas el <span id="pdf-fecha"></span>.</p>
+        <p style="margin-bottom: 30px;">Se emiten dos ejemplares de un mismo tenor.</p>
+        <p style="font-weight: bold; margin-bottom: 40px;">Firman Conformes:</p>
+        <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+                <td style="width: 50%; text-align: center; vertical-align: top;">
+                    <div style="border-top: 1px solid #000; width: 80%; margin: 0 auto 5px auto;"></div>
+                    <strong>EL ACREEDOR</strong><br>FREDDALY NOEMI BETSABE AGUILAR LOPEZ
+                </td>
+                <td style="width: 50%; text-align: center; vertical-align: top;">
+                    <div style="border-top: 1px solid #000; width: 80%; margin: 0 auto 5px auto;"></div>
+                    <strong>EL(LA) DEUDOR(A)</strong><br><span id="pdf-firma-nombre"></span> (<span id="pdf-firma-cedula"></span>)
+                </td>
+            </tr>
+        </table>
     </div>
 
     <!-- MODAL PARA GESTIONAR GRUPOS -->
@@ -609,50 +657,32 @@
                     await supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', grupoSeleccionado);
                 }
 
-                // Generar textos exactos del contrato oficial con los datos del formulario
                 const prodObj = catalogoProductos.find(p => p.id == productoId);
                 const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
 
+                // Llenar datos en la plantilla oculta para el PDF
+                document.getElementById('pdf-parrafo-intro').innerHTML = `Entre los ciudadanos: <strong>FREDDALY NOEMI BETSABE AGUILAR LOPEZ</strong> titular de la Cédula de Identidad <strong>V- 29.660.089</strong>, mayor de edad, de nacionalidad venezolana, domiciliado En Urb. Las Riberas, Carretera Nacional San Juan La Villa, Calle Paragüitas No.57, Municipio Zamora, Estado Aragua, Venezuela, civilmente hábil, quien en lo sucesivo y a los efectos de este contrato se denominará <strong>EL ACREEDOR</strong>, por una parte, y por la otra <strong>${nombre}</strong>, titular de la Cédula de Identidad <strong>${cedula}</strong>, mayor de edad, de nacionalidad venezolana, domiciliado(a) en: <strong>${direccion}</strong>, civilmente hábil, quien a los mismos efectos del presente contrato se denominará <strong>EL(LA) DEUDOR(A)</strong>, deciden celebrar el presente contrato de <strong>COMPRA PROGRAMADA</strong>, que se regirá bajo las siguientes cláusulas:`;
+                
+                document.getElementById('pdf-modelo').innerText = nombreModelo;
+                document.getElementById('pdf-frecuencia').innerText = frecuencia;
+                document.getElementById('pdf-cuotas').innerText = cantCuotas;
+                document.getElementById('pdf-valor-cuota').innerText = valorCuota;
+                document.getElementById('pdf-precio').innerText = precioTotal;
+                document.getElementById('pdf-tel').innerText = telefono;
+                document.getElementById('pdf-email').innerText = email || 'N/D';
+                document.getElementById('pdf-fecha').innerText = fechaInicio;
+                document.getElementById('pdf-firma-nombre').innerText = nombre;
+                document.getElementById('pdf-firma-cedula').innerText = cedula;
+
+                // Generar textos para la vista de texto / WhatsApp
                 const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
 
-                const contratoOficial = `CONTRATO DE COMPRA PROGRAMADA
-
-Entre los ciudadanos: FREDDALY NOEMI BETSABE AGUILAR LOPEZ titular de la Cédula de Identidad V- 29.660.089, mayor de edad, de nacionalidad venezolana, domiciliado En Urb. Las Riberas, Carretera Nacional San Juan La Villa, Calle Paragüitas No.57, Municipio Zamora, Estado Aragua, Venezuela, civilmente hábil, quien en lo sucesivo y a los efectos de este contrato se denominará EL ACREEDOR, por una parte, y por la otra ${nombre}, titular de la Cédula de Identidad ${cedula}, mayor de edad, de nacionalidad venezolana, domiciliado(a) en: ${direccion}, civilmente hábil, quien a los mismos efectos del presente contrato se denominará EL(LA) DEUDOR(A), deciden celebrar el presente contrato de COMPRA PROGRAMADA, que se regirá bajo las siguientes cláusulas:
-
-CLAUSULA PRIMERA: Objeto del Contrato: EL ACREEDOR ofrece en venta un Equipo de Telefonía Móvil Celular Marca/Modelo: ${nombreModelo}; de segunda mano totalmente funcional y operativo, en excelentes condiciones de apariencia a EL(LA) DEUDOR(A) bajo la figura de COMPRA PROGRAMADA.
-
-CLAUSULA SEGUNDA: Términos de Pago: EL(LA) DEUDOR(A) pagará de manera ${frecuencia} y consecutiva, durante un período de ${cantCuotas} cuotas cada una de US$${valorCuota}; hasta completar un total de US$${precioTotal}, sin menoscabo de lo establecido en el ORDINAL B de la CLAUSULA DECIMA del presente contrato.
-
-CLÁUSULA TERCERA: De la Adjudicación: EL ACREEDOR realizará las adjudicaciones de fecha de entrega a su total discreción dentro del período estipulado de pago de las cuotas consecutivas.
-
-CLÁUSULA CUARTA: De la Entrega: En la fecha designada en la cláusula anterior, se hará entrega del equipo descrito en la Cláusula Primera a EL(LA) DEUDOR(A), el cual recibirá bajo la figura de venta bajo reserva de dominio, imputándose las cuotas pagadas como saldo inicial, y fijándose las cuotas restantes como saldo pendiente bajo las condiciones arriba descritas. EL(LA) DEUDOR(A) podrá seleccionar el color de su preferencia de los que se encuentren disponibles al momento de la entrega.
-
-CLÁUSULA QUINTA: Ambas partes convienen que el incumplimiento de cualquiera de los pagos por parte de EL(LA) DEUDOR(A), faculta a EL ACREEDOR a considerar resuelto el contrato de pleno derecho e, igualmente, se autoriza a EL ACREEDOR a (en caso que se haya materializado la entrega) recuperar la posesión del objeto de este contrato, sin aviso, notificaciones o trámites de ninguna naturaleza. En este caso, las cuotas pagadas por parte de EL(LA) DEUDOR(A), dada la naturaleza propia del bien vendido, quedarán a favor de EL ACREEDOR, como indemnización y/o compensación por el uso y disfrute del mismo.
-
-CLÁUSULA SEXTA: Forma De Pago: Los pagos de las cuotas se realizarán en efectivo en divisas de los EEUU de Norteamérica en las fechas previstas en la CLAUSULA SEGUNDA del presente contrato. EL ACREEDOR emitirá un recibo a los efectos indicando: Nombre y Número de Cédula de EL(LA) DEUDOR(A), fecha, número de cuota y monto en números y en letras, y lo firmará como constancia de haberlo recibido a su entera satisfacción.
-
-CLÁUSULA SÉPTIMA: Al recibir el pago de la última cuota, EL ACREEDOR queda obligado a entregar factura o nota de entrega a beneficio de EL(LA) DEUDOR(A) sin que medie solicitud del interesado.
-
-CLÁUSULA OCTAVA: Garantía: El ACREEDOR hará entrega de un Equipo Usado con una garantía de 85 días continuos a partir de la fecha de su entrega. En caso de reclamos, EL(LA) DEUDOR(A) consignará el equipo a EL ACREEDOR con descripción por escrito.
-
-CLÁUSULA NOVENA: En caso que EL(LA) DEUDOR(A) hubiese recibido el bien y el mismo sufriese daños o pérdida por causas de fuerza mayor o caso fortuito (robo, hurto, siniestros, etc.), el mismo se obliga a seguir pagando los montos adeudados hasta la culminación de los compromisos adquiridos.
-
-CLAUSULA DECIMA: Fuerza Mayor: En caso de variaciones en las listas de precios oficiales por parte de distribuidores, implicará un ajuste en el valor final que deberá pagar EL(LA) DEUDOR(A) prorrateado en las cuotas pendientes.
-
-CLAUSULA DECIMOPRIMERA: Notificaciones: Domicilio en Villa de Cura, Estado Aragua. Notificaciones electrónicas. EL(LA) DEUDOR(A): WhatsApp ${telefono} / Correo: ${email || 'N/D'}. EL ACREEDOR: WhatsApp 58-424-3752291 / Correo: lopeznoemi1219@gmail.com.
-
-CLAUSULA DECIMOSEGUNDA: Se elige como fecha de inicio de pago de las cuotas el ${fechaInicio}.
-
-Se emiten dos ejemplares de un mismo tenor.
-Firman Conformes:
-
-EL ACREEDOR: FREDDALY NOEMI BETSABE AGUILAR LOPEZ
-EL(LA) DEUDOR(A): ${nombre} (${cedula})`;
+                const contratoTexto = `CONTRATO DE COMPRA PROGRAMADA\n\nEntre los ciudadanos: FREDDALY NOEMI BETSABE AGUILAR LOPEZ titular de la Cédula de Identidad V- 29.660.089...\n\n(Ver documento PDF oficial generado para impresión y firma).`;
 
                 document.getElementById('texto_bienvenida').value = mensajeBienvenida;
-                document.getElementById('texto_contrato').value = contratoOficial;
+                document.getElementById('texto_contrato').value = contratoTexto;
 
-                window.linkWhatsAppGlobal = `https://api.whatsapp.com/send?phone=${telefono}&text=${encodeURIComponent(mensajeBienvenida + "\n\n--- CONTRATO ---\n" + contratoOficial)}`;
+                window.linkWhatsAppGlobal = `https://api.whatsapp.com/send?phone=${telefono}&text=${encodeURIComponent(mensajeBienvenida)}`;
 
                 document.getElementById('modal-contrato').classList.remove('hidden');
                 document.getElementById('form-venta').reset();
@@ -663,10 +693,27 @@ EL(LA) DEUDOR(A): ${nombre} (${cedula})`;
             }
         }
 
+        function descargarPDF() {
+            const elemento = document.getElementById('contrato-pdf-template');
+            elemento.classList.remove('hidden'); // Mostrar temporalmente para el render
+            
+            const opciones = {
+                margin:       15,
+                filename:     'Contrato_Compra_Programada.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'mm', format: 'letter', orientation: 'portrait' }
+            };
+
+            html2pdf().from(elemento).set(opciones).save().then(() => {
+                elemento.classList.add('hidden'); // Volver a ocultar
+            });
+        }
+
         function copiarContrato() {
             const txt = document.getElementById('texto_bienvenida').value + "\n\n" + document.getElementById('texto_contrato').value;
             navigator.clipboard.writeText(txt);
-            alert('¡Contrato oficial y bienvenida copiados al portapapeles!');
+            alert('¡Mensaje y detalles copiados al portapapeles!');
         }
 
         function enviarWhatsAppContrato() {
