@@ -51,7 +51,7 @@
             </div>
         </div>
 
-        <!-- VISTA 2: FORMULARIO NUEVA VENTA -->
+        <!-- VISTA 2: FORMULARIO NUEVA VENTA (Actualizado con Dirección) -->
         <div id="vista-nuevo" class="hidden space-y-4">
             <div class="flex items-center justify-between mb-2">
                 <h2 class="text-lg font-bold text-white">Registrar Nueva Venta</h2>
@@ -72,13 +72,34 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Nombre del Participante (Cliente)</label>
-                    <input type="text" id="cliente_nombre" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Nombre completo">
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Nombre Completo del Participante</label>
+                    <input type="text" id="cliente_nombre" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Nombre y Apellido">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Cédula de Identidad</label>
+                        <input type="text" id="cliente_cedula" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="V-12345678">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Teléfono WhatsApp</label>
+                        <input type="text" id="cliente_tel" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="584141234567">
+                    </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Teléfono WhatsApp (con código país)</label>
-                    <input type="text" id="cliente_tel" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="584141234567">
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Dirección Física de Domicilio</label>
+                    <textarea id="cliente_direccion" required rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Urbanización, Calle, Casa/Apto, Municipio, Estado"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Correo Electrónico (Email)</label>
+                    <input type="email" id="cliente_email" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="cliente@correo.com">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Foto del Documento de Identidad (Cédula)</label>
+                    <input type="file" id="cliente_foto_file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500">
                 </div>
 
                 <div>
@@ -107,9 +128,9 @@
                     <div>
                         <label class="block text-xs font-medium text-slate-300 mb-1">Frecuencia</label>
                         <select id="frecuencia" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
-                            <option value="quincenal">Quincenal</option>
-                            <option value="mensual">Mensual</option>
-                            <option value="semanal">Semanal</option>
+                            <option value="Quincenal">Quincenal</option>
+                            <option value="Mensual">Mensual</option>
+                            <option value="Semanal">Semanal</option>
                         </select>
                     </div>
                 </div>
@@ -120,12 +141,46 @@
                 </div>
 
                 <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 mt-4">
-                    <i data-lucide="save" class="w-5 h-5"></i> Guardar Venta y Generar Cuotas
+                    <i data-lucide="save" class="w-5 h-5"></i> Guardar Venta y Generar Contrato
                 </button>
             </form>
         </div>
 
     </main>
+
+    <!-- MODAL PARA MOSTRAR CONTRATO Y BIENVENIDA -->
+    <div id="modal-contrato" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="file-text" class="text-emerald-400"></i> Contrato y Bienvenida Generados
+                </h3>
+                <button onclick="cerrarModalContrato()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="overflow-y-auto space-y-3 flex-1 pr-1 text-xs">
+                <div>
+                    <label class="font-semibold text-slate-300 block mb-1">Mensaje de Bienvenida para WhatsApp:</label>
+                    <textarea id="texto_bienvenida" rows="4" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-slate-200 text-xs focus:outline-none"></textarea>
+                </div>
+                <div>
+                    <label class="font-semibold text-slate-300 block mb-1">Texto del Contrato con los Datos del Cliente:</label>
+                    <textarea id="texto_contrato" rows="12" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-slate-200 text-xs focus:outline-none font-mono"></textarea>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-700">
+                <button onclick="copiarContrato()" class="bg-slate-700 hover:bg-slate-600 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-1.5 transition text-xs">
+                    <i data-lucide="copy" class="w-4 h-4"></i> Copiar Contrato
+                </button>
+                <button id="btn-enviar-wa" onclick="enviarWhatsAppContrato()" class="bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-1.5 transition text-xs shadow">
+                    <i data-lucide="send" class="w-4 h-4"></i> Enviar por WhatsApp
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- MODAL PARA GESTIONAR GRUPOS -->
     <div id="modal-grupos" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
@@ -200,6 +255,7 @@
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
         let catalogoProductos = [];
+        let datosUltimaVentaTemp = null;
 
         lucide.createIcons();
         document.getElementById('fecha_inicio').valueAsDate = new Date();
@@ -217,7 +273,6 @@
             }
         }
 
-        // --- GESTIÓN DE MODALES ---
         function abrirModalGrupos() {
             document.getElementById('modal-grupos').classList.remove('hidden');
             cargarCatalogoGruposModal();
@@ -236,6 +291,11 @@
             document.getElementById('form-nuevo-producto').reset();
         }
 
+        function cerrarModalContrato() {
+            document.getElementById('modal-contrato').classList.add('hidden');
+            cambiarVista('lista');
+        }
+
         function calcularCuota() {
             const total = parseFloat(document.getElementById('precio_total').value) || 0;
             const cuotas = parseInt(document.getElementById('cant_cuotas').value) || 1;
@@ -243,7 +303,6 @@
             document.getElementById('valor_cuota').value = valor.toFixed(2);
         }
 
-        // --- CARGAR PRODUCTOS Y GRUPOS EN SELECTS ---
         async function cargarProductosEnSelect() {
             const select = document.getElementById('producto_select');
             select.innerHTML = '<option value="">Seleccione un producto...</option>';
@@ -260,9 +319,7 @@
         async function cargarGruposEnSelect() {
             const select = document.getElementById('grupo_select');
             select.innerHTML = '<option value="">Seleccione grupo activo...</option>';
-            
             const { data } = await supabaseClient.from('grupos').select('nombre_grupo, activo').eq('activo', true).order('nombre_grupo');
-            
             if(data && data.length > 0) {
                 data.forEach(g => {
                     const opt = document.createElement('option');
@@ -290,14 +347,12 @@
             }
         }
 
-        // --- ACCIONES DE CREACIÓN (GRUPOS Y PRODUCTOS) ---
         async function guardarGrupo(e) {
             e.preventDefault();
             const nombre = document.getElementById('nombre_nuevo_grupo').value.trim();
             const { error } = await supabaseClient.from('grupos').insert([{ nombre_grupo: nombre, activo: true }]);
-            if (error) {
-                alert('Error: ' + error.message);
-            } else {
+            if (error) alert('Error: ' + error.message);
+            else {
                 alert('¡Grupo creado con éxito!');
                 document.getElementById('form-nuevo-grupo').reset();
                 cargarCatalogoGruposModal();
@@ -309,20 +364,17 @@
             const modelo = document.getElementById('nuevo_modelo').value;
             const precio = parseFloat(document.getElementById('nuevo_precio').value);
             const { error } = await supabaseClient.from('productos').insert([{ modelo: modelo, precio_referencia: precio }]);
-            if (error) {
-                alert('Error: ' + error.message);
-            } else {
+            if (error) alert('Error: ' + error.message);
+            else {
                 alert('¡Producto guardado!');
                 document.getElementById('form-nuevo-producto').reset();
                 cargarCatalogoProductoModal();
             }
         }
 
-        // --- CARGAR MODALES ---
         async function cargarCatalogoGruposModal() {
             const contenedor = document.getElementById('lista-grupos-modal');
             contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Cargando...</p>';
-            
             const { data: grupos } = await supabaseClient.from('grupos').select('*').order('nombre_grupo');
             const { data: ventas } = await supabaseClient.from('ventas').select('grupo');
 
@@ -334,12 +386,10 @@
             contenedor.innerHTML = '';
             grupos.forEach(g => {
                 const inscritos = ventas ? ventas.filter(v => v.grupo === g.nombre_grupo).length : 0;
-                
                 if (inscritos >= 10 && g.activo) {
                     supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', g.nombre_grupo).then();
                     g.activo = false;
                 }
-
                 const item = document.createElement('div');
                 item.className = "flex justify-between items-center bg-slate-900 border border-slate-700 p-2.5 rounded-xl text-xs";
                 item.innerHTML = `
@@ -372,7 +422,6 @@
             });
         }
 
-        // --- CARGAR CUOTAS PENDIENTES ---
         async function cargarCuotasPendientes() {
             const contenedor = document.getElementById('lista-cuotas');
             contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Buscando cobros...</p>';
@@ -382,9 +431,8 @@
                 .select(`
                     id, numero_cuota, monto_esperado, fecha_vencimiento, pagada,
                     ventas (
-                        grupo,
-                        numero_orden_entrega,
-                        clientes ( nombre_completo, telefono_whatsapp ),
+                        grupo, numero_orden_entrega,
+                        clientes ( nombre_completo, telefono_whatsapp, cedula ),
                         productos ( modelo )
                     )
                 `)
@@ -398,7 +446,6 @@
             }
 
             document.getElementById('contador-pendientes').innerText = `${data.length} pendientes`;
-
             if (data.length === 0) {
                 contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-8">¡Excelente! No hay cuotas pendientes.</p>';
                 return;
@@ -427,7 +474,7 @@
                         <div>
                             <span class="text-xs text-emerald-400 font-semibold">Cuota ${cuota.numero_cuota}</span>
                             <h3 class="font-bold text-base text-white mt-0.5">${cliente.nombre_completo}</h3>
-                            <p class="text-xs text-slate-400">Producto: ${producto ? producto.modelo : 'N/D'}</p>
+                            <p class="text-xs text-slate-400">Cédula: ${cliente.cedula || 'N/D'} | Prod: ${producto ? producto.modelo : 'N/D'}</p>
                         </div>
                         <div class="text-right">
                             <span class="text-base font-bold text-white">$${cuota.monto_esperado}</span>
@@ -453,14 +500,18 @@
             lucide.createIcons();
         }
 
-        // --- GUARDAR VENTA CON VALIDACIÓN DE CUPO ---
         async function guardarVenta(e) {
             e.preventDefault();
             
             const grupoSeleccionado = document.getElementById('grupo_select').value;
             const n_orden = document.getElementById('n_orden').value;
-            const nombre = document.getElementById('cliente_nombre').value;
-            const telefono = document.getElementById('cliente_tel').value;
+            const nombre = document.getElementById('cliente_nombre').value.trim();
+            const cedula = document.getElementById('cliente_cedula').value.trim();
+            const telefono = document.getElementById('cliente_tel').value.trim();
+            const direccion = document.getElementById('cliente_direccion').value.trim();
+            const email = document.getElementById('cliente_email').value.trim();
+            
+            const inputFile = document.getElementById('cliente_foto_file');
             const productoId = document.getElementById('producto_select').value;
             const precioTotal = parseFloat(document.getElementById('precio_total').value);
             const cantCuotas = parseInt(document.getElementById('cant_cuotas').value);
@@ -483,16 +534,36 @@
                     return;
                 }
 
-                // 1. Insertar Cliente
+                let fotoUrl = '';
+                if (inputFile.files && inputFile.files[0]) {
+                    const archivo = inputFile.files[0];
+                    const nombreArchivo = `${Date.now()}_${archivo.name.replace(/\s+/g, '_')}`;
+                    const { data: uploadData, error: uploadError } = await supabaseClient.storage.from('cedulas').upload(nombreArchivo, archivo);
+                    if (uploadError) {
+                        alert('Error al subir la foto de la cédula: ' + uploadError.message);
+                        return;
+                    }
+                    const { data: publicURL } = supabaseClient.storage.from('cedulas').getPublicUrl(nombreArchivo);
+                    fotoUrl = publicURL.publicUrl;
+                }
+
+                // 1. Insertar Cliente con Dirección
                 const { data: clienteData, error: errCliente } = await supabaseClient
                     .from('clientes')
-                    .insert([{ nombre_completo: nombre, telefono_whatsapp: telefono }])
+                    .insert([{ 
+                        nombre_completo: nombre, 
+                        cedula: cedula,
+                        telefono_whatsapp: telefono,
+                        direccion: direccion,
+                        email: email,
+                        foto_cedula: fotoUrl
+                    }])
                     .select()
                     .single();
                 if (errCliente) throw errCliente;
 
-                // 2. Insertar Venta asociada al grupo
-                const { error: errVenta } = await supabaseClient
+                // 2. Insertar Venta
+                const { data: ventaData, error: errVenta } = await supabaseClient
                     .from('ventas')
                     .insert([{
                         grupo: grupoSeleccionado,
@@ -505,19 +576,73 @@
                         frecuencia: frecuencia,
                         fecha_inicio: fechaInicio,
                         estado: 'activa'
-                    }]);
+                    }])
+                    .select()
+                    .single();
                 if (errVenta) throw errVenta;
+
+                // 3. Generar cuotas automáticamente
+                let cuotasRows = [];
+                let fechaBase = new Date(fechaInicio + 'T00:00:00');
+                
+                for (let i = 1; i <= cantCuotas; i++) {
+                    let fechaVenc = new Date(fechaBase);
+                    if (frecuencia === 'Quincenal') {
+                        fechaVenc.setDate(fechaBase.getDate() + (15 * (i - 1)));
+                    } else if (frecuencia === 'Mensual') {
+                        fechaVenc.setMonth(fechaBase.getMonth() + (i - 1));
+                    } else {
+                        fechaVenc.setDate(fechaBase.getDate() + (7 * (i - 1)));
+                    }
+
+                    cuotasRows.push({
+                        venta_id: ventaData.id,
+                        numero_cuota: i,
+                        monto_esperado: valorCuota,
+                        fecha_vencimiento: fechaVenc.toISOString().split('T05:00:00')[0] || fechaVenc.toISOString().split('T')[0],
+                        pagada: false
+                    });
+                }
+
+                await supabaseClient.from('cuotas').insert(cuotasRows);
 
                 if (totalInscritos + 1 >= 10) {
                     await supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', grupoSeleccionado);
                 }
 
-                alert('¡Venta registrada con éxito en el ' + grupoSeleccionado + '!');
+                // Generar textos de bienvenida y contrato automático
+                const prodObj = catalogoProductos.find(p => p.id == productoId);
+                const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
+
+                const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
+
+                const textoContratoGenerado = `CONTRATO DE COMPRA PROGRAMADA\n\nEntre los ciudadanos:\nACREEDOR: FREDDALY NOEMI BETSABE AGUILAR LOPEZ, C.I. V-29.660.089, domiciliada en Urb. Las Riberas, San Juan de los Morros, Estado Guárico.\n\nDEUDOR(A): ${nombre}, C.I. ${cedula}, domiciliado(a) en: ${direccion}, Teléfono: ${telefono}, Correo: ${email || 'N/D'}.\n\nSe decide celebrar el presente contrato de COMPRA PROGRAMADA:\n\nCLÁUSULA PRIMERA: Objeto: El Acreedor ofrece en venta un equipo Marca/Modelo: ${nombreModelo} bajo la figura de compra programada.\n\nCLÁUSULA SEGUNDA: Términos de Pago: El(la) Deudor(a) pagará de manera ${frecuencia}, un período de ${cantCuotas} cuotas de US$${valorCuota}, completando un total de US$${precioTotal}.\n\nCLÁUSULA TERCERA: Entrega: Se hará entrega del equipo bajo reserva de dominio conforme al plan de cuotas y adjudicación del grupo ${grupoSeleccionado} (Orden #${n_orden}).\n\nFecha de inicio de compromiso: ${fechaInicio}.\n\nFirman Conformes:\n\nEL ACREEDOR: _____________________\nFREDDALY NOEMI BETSABE AGUILAR LOPEZ\n\nEL(LA) DEUDOR(A): _____________________\n${nombre}\nC.I. ${cedula}`;
+
+                document.getElementById('texto_bienvenida').value = mensajeBienvenida;
+                document.getElementById('texto_contrato').value = textoContratoGenerado;
+
+                // Guardar enlace para WhatsApp rápido
+                window.linkWhatsAppGlobal = `https://api.whatsapp.com/send?phone=${telefono}&text=${encodeURIComponent(mensajeBienvenida + "\n\n--- CONTRATO ---\n" + textoContratoGenerado)}`;
+
+                // Mostrar modal con los textos listos
+                document.getElementById('modal-contrato').classList.remove('hidden');
                 document.getElementById('form-venta').reset();
-                cambiarVista('lista');
+                document.getElementById('fecha_inicio').valueAsDate = new Date();
 
             } catch (error) {
-                alert('Error al guardar: ' + error.message);
+                alert('Error al guardar la venta: ' + error.message);
+            }
+        }
+
+        function copiarContrato() {
+            const txt = document.getElementById('texto_bienvenida').value + "\n\n" + document.getElementById('texto_contrato').value;
+            navigator.clipboard.writeText(txt);
+            alert('¡Contrato y bienvenida copiados al portapapeles!');
+        }
+
+        function enviarWhatsAppContrato() {
+            if (window.linkWhatsAppGlobal) {
+                window.open(window.linkWhatsAppGlobal, '_blank');
             }
         }
 
