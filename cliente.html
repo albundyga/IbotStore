@@ -138,23 +138,31 @@
             const urlParams = new URLSearchParams(window.location.search);
             const telUrl = urlParams.get('tel');
             if (telUrl) {
-                document.getElementById('input_telefono').value = telUrl;
-                buscarClientePorTelefono(telUrl);
+                // Decodificar correctamente si trae caracteres especiales o símbolos como el +
+                const telDecodificado = decodeURIComponent(telUrl);
+                document.getElementById('input_telefono').value = telDecodificado;
+                buscarClientePorTelefono(telDecodificado);
             }
         };
 
         async function buscarClientePorTelefono(telParam = null) {
-            const telefono = telParam || document.getElementById('input_telefono').value.trim();
-            if (!telefono) {
+            const telefonoOriginal = telParam || document.getElementById('input_telefono').value.trim();
+            if (!telefonoOriginal) {
                 alert('Por favor ingresa un número de teléfono.');
                 return;
             }
 
-            const { data: cliente, error: errCli } = await supabaseClient
+            // Extraer los últimos 10 dígitos numéricos para hacer una búsqueda flexible y segura
+            const telDigitos = telefonoOriginal.replace(/\D/g, '');
+            const busquedaParcial = telDigitos.slice(-10);
+
+            const { data: clientes, error: errCli } = await supabaseClient
                 .from('clientes')
                 .select('*')
-                .eq('telefono_whatsapp', telefono)
-                .single();
+                .ilike('telefono_whatsapp', `%${busquedaParcial}%`)
+                .limit(1);
+
+            const cliente = clientes ? clientes[0] : null;
 
             if (errCli || !cliente) {
                 alert('No se encontró ningún cliente registrado con ese número de teléfono.');
