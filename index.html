@@ -696,17 +696,35 @@
             }
         }
 
-       function descargarPDF() {
-            const elemento = document.getElementById('contrato-pdf-template');
-            const opciones = {
-                margin:       15,
-                filename:     'Contrato_Compra_Programada.pdf',
-                image:        { type: 'jpeg', quality: 0.98 },
-                html2canvas:  { scale: 2, useCORS: true },
-                jsPDF:        { unit: 'mm', format: 'letter', orientation: 'portrait' }
-            };
+      function descargarPDF() {
+            // Mostrar la plantilla oculta temporalmente para imprimir
+            const plantilla = document.getElementById('contrato-pdf-wrapper');
+            plantilla.style.position = 'fixed';
+            plantilla.style.left = '0';
+            plantilla.style.top = '0';
+            plantilla.style.zIndex = '99999';
+            plantilla.style.width = '100%';
+            plantilla.style.height = '100%';
+            plantilla.style.background = '#ffffff';
+            plantilla.style.padding = '40px';
+            plantilla.style.overflow = 'auto';
 
-            html2pdf().from(elemento).set(opciones).save();
+            // Ocultar el resto de la interfaz para que solo salga el contrato
+            document.querySelectorAll('body > *:not(#contrato-pdf-wrapper)').forEach(el => {
+                el.dataset.displayOriginal = el.style.display;
+                el.style.display = 'none';
+            });
+
+            // Llamar a la impresión nativa (Guardar como PDF)
+            window.print();
+
+            // Restaurar la interfaz y volver a ocultar la plantilla
+            document.querySelectorAll('body > *:not(#contrato-pdf-wrapper)').forEach(el => {
+                el.style.display = el.dataset.displayOriginal || '';
+            });
+            plantilla.style.position = 'absolute';
+            plantilla.style.left = '-9999px';
+            plantilla.style.top = '0';
         }
 
         function copiarContrato() {
