@@ -567,7 +567,19 @@
                 alert('Ingresa un número de teléfono para la prueba.');
                 return;
             }
+            const btn = document.querySelector('button[onclick="probarEnvioWhatsApp()"]');
+            const textoOriginal = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = 'Enviando...';
+            }
+
             await enviarMensajeWhatsAppAPI(tel, '🚀 *IbotStore*: Prueba de conexión exitosa con Evolution API.', 'prueba');
+
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = textoOriginal;
+            }
         }
 
         // Función para cargar automáticamente el número de commits de GitHub en la versión
@@ -584,12 +596,12 @@
                         const data = await respuesta.json();
                         if (Array.isArray(data)) totalCommits = data.length;
                     }
-                    document.getElementById('version-app').innerText = `v2.${totalCommits}`;
+                    document.getElementById('version-app').innerText = `v1.${totalCommits}`;
                 } else {
-                    document.getElementById('version-app').innerText = 'v2.x';
+                    document.getElementById('version-app').innerText = 'v1.x';
                 }
             } catch (e) {
-                document.getElementById('version-app').innerText = 'v2.0';
+                document.getElementById('version-app').innerText = 'v1.0';
             }
         }
 
