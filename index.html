@@ -24,141 +24,149 @@
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen pb-20">
 
-    <!-- Header / Barra Superior con Logo y Versión -->
-    <header class="bg-slate-800 border-b border-slate-700 px-3 py-2.5 sticky top-0 z-50 flex justify-between items-center shadow-md">
-        <!-- Logo de IbotStore y Versión dinámicamente actualizada -->
-        <div class="flex items-center gap-2.5">
-            <img src="logo.png" alt="IbotStore Logo" class="h-9 w-auto rounded-lg object-contain bg-slate-900/50 p-0.5 border border-slate-700">
-            <span id="version-app" class="text-[10px] bg-slate-900 text-emerald-400 px-2 py-0.5 rounded border border-slate-700 font-mono shadow-inner" title="Versión de control de cambios">v2.x</span>
+    <!-- Header / Barra Superior con Logo Ancho y Versión a la Derecha -->
+    <header class="bg-slate-800 border-b border-slate-700 px-4 py-3 sticky top-0 z-50 flex justify-between items-center shadow-md">
+        <!-- Logo de IbotStore (mínimo una cuarta parte del ancho) -->
+        <div class="flex items-center w-1/4 min-w-[110px]">
+            <img src="logo.png" alt="IbotStore Logo" class="w-full max-w-[160px] h-auto rounded-lg object-contain bg-slate-900/50 p-1 border border-slate-700">
         </div>
 
-        <!-- Botones de Acceso Rápido -->
-        <div class="flex gap-1.5">
-            <button onclick="abrirModalGrupos()" class="bg-slate-700 hover:bg-slate-600 text-emerald-400 px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 shadow">
-                <i data-lucide="layers" class="w-3.5 h-3.5"></i> Grupos
-            </button>
-            <button onclick="abrirModalProducto()" class="bg-slate-700 hover:bg-slate-600 text-emerald-400 px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 shadow">
-                <i data-lucide="package-plus" class="w-3.5 h-3.5"></i> Productos
-            </button>
-            <button onclick="cambiarVista('nuevo')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 shadow-lg">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Venta
-            </button>
+        <!-- Versión en la esquina superior derecha -->
+        <div>
+            <span id="version-app" class="text-[10px] bg-slate-900 text-emerald-400 px-2.5 py-1 rounded border border-slate-700 font-mono shadow-inner" title="Versión de control de cambios">v2.x</span>
         </div>
     </header>
 
-    <!-- Contenedor Principal -->
-    <main class="p-4 max-w-md mx-auto">
+    <!-- Contenedor Principal con Columna Izquierda para Botones de Acceso Rápido -->
+    <div class="p-4 max-w-md mx-auto grid grid-cols-4 gap-3 items-start">
 
-        <!-- VISTA 1: LISTADO DE CUOTAS / COBROS -->
-        <div id="vista-lista" class="space-y-4">
-            <div class="flex justify-between items-center mb-2">
-                <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider">Próximos Vencimientos</h2>
-                <span id="contador-pendientes" class="text-xs bg-slate-800 text-emerald-400 px-2 py-1 rounded-full border border-slate-700">Cargando...</span>
+        <!-- Columna Izquierda: Botones de Acceso Rápido en Columna -->
+        <aside class="col-span-1 flex flex-col gap-2 pt-1 sticky top-16 z-40">
+            <button onclick="cambiarVista('nuevo')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-2.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 shadow-lg transition text-center">
+                <i data-lucide="plus" class="w-4 h-4"></i> Venta
+            </button>
+            <button onclick="abrirModalProducto()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-400 px-2 py-2.5 rounded-xl text-[11px] font-medium flex flex-col items-center justify-center gap-1 shadow transition text-center">
+                <i data-lucide="package-plus" class="w-4 h-4"></i> Productos
+            </button>
+            <button onclick="abrirModalGrupos()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-400 px-2 py-2.5 rounded-xl text-[11px] font-medium flex flex-col items-center justify-center gap-1 shadow transition text-center">
+                <i data-lucide="layers" class="w-4 h-4"></i> Grupos
+            </button>
+        </aside>
+
+        <!-- Contenido Central (Listados y Formularios) -->
+        <main class="col-span-3 space-y-4">
+
+            <!-- VISTA 1: LISTADO DE CUOTAS / COBROS -->
+            <div id="vista-lista" class="space-y-4">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Próximos Vencimientos</h2>
+                    <span id="contador-pendientes" class="text-[11px] bg-slate-800 text-emerald-400 px-2 py-0.5 rounded-full border border-slate-700">Cargando...</span>
+                </div>
+
+                <div id="lista-cuotas" class="space-y-3">
+                    <div class="bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md">
+                        <p class="text-center text-xs text-slate-500 py-4">Cargando cobros...</p>
+                    </div>
+                </div>
             </div>
 
-            <div id="lista-cuotas" class="space-y-3">
-                <div class="bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md">
-                    <p class="text-center text-xs text-slate-500 py-4">Cargando cobros...</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- VISTA 2: FORMULARIO NUEVA VENTA -->
-        <div id="vista-nuevo" class="hidden space-y-4">
-            <div class="flex items-center justify-between mb-2">
-                <h2 class="text-lg font-bold text-white">Registrar Nueva Venta</h2>
-                <button onclick="cambiarVista('lista')" class="text-slate-400 hover:text-white text-sm">Cancelar</button>
-            </div>
-
-            <form id="form-venta" onsubmit="guardarVenta(event)" class="bg-slate-800 border border-slate-700 p-4 rounded-2xl space-y-4 shadow-xl">
-                <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Seleccionar Grupo / Tanda (Cupo máx. 10)</label>
-                    <select id="grupo_select" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
-                        <option value="">Cargando grupos activos...</option>
-                    </select>
+            <!-- VISTA 2: FORMULARIO NUEVA VENTA -->
+            <div id="vista-nuevo" class="hidden space-y-4">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-base font-bold text-white">Registrar Venta</h2>
+                    <button onclick="cambiarVista('lista')" class="text-slate-400 hover:text-white text-xs">Cancelar</button>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Número de Orden / Entrega</label>
-                    <input type="number" id="n_orden" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. 1">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Nombre Completo del Participante</label>
-                    <input type="text" id="cliente_nombre" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Nombre y Apellido">
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
+                <form id="form-venta" onsubmit="guardarVenta(event)" class="bg-slate-800 border border-slate-700 p-3.5 rounded-2xl space-y-3.5 shadow-xl">
                     <div>
-                        <label class="block text-xs font-medium text-slate-300 mb-1">Cédula de Identidad</label>
-                        <input type="text" id="cliente_cedula" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="V-12345678">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-300 mb-1">Teléfono WhatsApp</label>
-                        <input type="text" id="cliente_tel" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="584141234567">
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Dirección Física de Domicilio</label>
-                    <textarea id="cliente_direccion" required rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Urbanización, Calle, Casa/Apto, Municipio, Estado"></textarea>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Correo Electrónico (Email)</label>
-                    <input type="email" id="cliente_email" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="cliente@correo.com">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Foto del Documento de Identidad (Cédula)</label>
-                    <input type="file" id="cliente_foto_file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Seleccionar Producto del Catálogo</label>
-                    <select id="producto_select" required onchange="seleccionarProducto()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
-                        <option value="">Cargando productos...</option>
-                    </select>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-300 mb-1">Precio Total ($)</label>
-                        <input type="number" step="0.01" id="precio_total" required oninput="calcularCuota()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="250.00">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-300 mb-1">Cant. Cuotas</label>
-                        <input type="number" id="cant_cuotas" value="10" required oninput="calcularCuota()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-300 mb-1">Valor de la Cuota ($)</label>
-                        <input type="number" step="0.01" id="valor_cuota" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm bg-slate-950 font-bold text-emerald-400" readonly>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-300 mb-1">Frecuencia</label>
-                        <select id="frecuencia" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
-                            <option value="Quincenal">Quincenal</option>
-                            <option value="Mensual">Mensual</option>
-                            <option value="Semanal">Semanal</option>
+                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Grupo / Tanda (Cupo máx. 10)</label>
+                        <select id="grupo_select" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500">
+                            <option value="">Cargando grupos activos...</option>
                         </select>
                     </div>
-                </div>
 
-                <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Fecha de la 1era Cuota / Inicio</label>
-                    <input type="date" id="fecha_inicio" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
-                </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Número de Orden / Entrega</label>
+                        <input type="number" id="n_orden" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="Ej. 1">
+                    </div>
 
-                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 mt-4">
-                    <i data-lucide="save" class="w-5 h-5"></i> Guardar Venta y Generar Contrato
-                </button>
-            </form>
-        </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Nombre Completo del Participante</label>
+                        <input type="text" id="cliente_nombre" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="Nombre y Apellido">
+                    </div>
 
-    </main>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-300 mb-1">Cédula</label>
+                            <input type="text" id="cliente_cedula" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="V-12345678">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-300 mb-1">WhatsApp</label>
+                            <input type="text" id="cliente_tel" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="58414...">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Dirección Física de Domicilio</label>
+                        <textarea id="cliente_direccion" required rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="Urbanización, Calle, Casa/Apto, Municipio, Estado"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Correo Electrónico (Email)</label>
+                        <input type="email" id="cliente_email" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="cliente@correo.com">
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Foto de Cédula</label>
+                        <input type="file" id="cliente_foto_file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-white text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[10px] file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Seleccionar Producto</label>
+                        <select id="producto_select" required onchange="seleccionarProducto()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500">
+                            <option value="">Cargando productos...</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-300 mb-1">Precio Total ($)</label>
+                            <input type="number" step="0.01" id="precio_total" required oninput="calcularCuota()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-emerald-500" placeholder="250.00">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-300 mb-1">Cant. Cuotas</label>
+                            <input type="number" id="cant_cuotas" value="10" required oninput="calcularCuota()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-300 mb-1">Valor Cuota ($)</label>
+                            <input type="number" step="0.01" id="valor_cuota" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-emerald-400" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-300 mb-1">Frecuencia</label>
+                            <select id="frecuencia" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-emerald-500">
+                                <option value="Quincenal">Quincenal</option>
+                                <option value="Mensual">Mensual</option>
+                                <option value="Semanal">Semanal</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Fecha de la 1era Cuota / Inicio</label>
+                        <input type="date" id="fecha_inicio" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl shadow-lg transition flex items-center justify-center gap-2 mt-3 text-xs">
+                        <i data-lucide="save" class="w-4 h-4"></i> Guardar Venta y Contrato
+                    </button>
+                </form>
+            </div>
+
+        </main>
+    </div>
 
     <!-- MODAL PARA MOSTRAR CONTRATO OFICIAL Y BIENVENIDA -->
     <div id="modal-contrato" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
@@ -746,11 +754,6 @@
             plantilla.style.position = 'absolute';
             plantilla.style.left = '-9999px';
             plantilla.style.top = '0';
-
-            // 4. Abrir automáticamente el WhatsApp del cliente con su mensaje de bienvenida
-            if (window.linkWhatsAppGlobal) {
-                window.open(window.linkWhatsAppGlobal, '_blank');
-            }
         }
 
         function copiarContrato() {
