@@ -442,7 +442,9 @@
                 card.className = "bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2";
                 
                 // Limpiar el teléfono para que solo queden dígitos (evita error en cliente.html)
-                const telLimpio = cliente.telefono_whatsapp ? cliente.telefono_whatsapp.replace(/[^0-9]/g, '') : '';
+                //const telLimpio = cliente.telefono_whatsapp ? cliente.telefono_whatsapp.replace(/[^0-9]/g, '') : '';
+		// Limpiar el numero de teléfono para extraer estrictamente los dígitos (ej: +584144630377 -> 584144630377)
+		const telLimpio = cliente.telefono_whatsapp ? cliente.telefono_whatsapp.replace(/\D/g, '') : '';
 
                 let htmlVentas = '';
                 if (cliente.ventas && cliente.ventas.length > 0) {
