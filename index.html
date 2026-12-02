@@ -697,7 +697,7 @@
         }
 
       function descargarPDF() {
-            // Mostrar la plantilla oculta temporalmente para imprimir
+            // 1. Mostrar la plantilla oculta temporalmente para imprimir
             const plantilla = document.getElementById('contrato-pdf-wrapper');
             plantilla.style.position = 'fixed';
             plantilla.style.left = '0';
@@ -709,22 +709,27 @@
             plantilla.style.padding = '40px';
             plantilla.style.overflow = 'auto';
 
-            // Ocultar el resto de la interfaz para que solo salga el contrato
+            // Ocultar el resto de la interfaz para que solo salga el contrato en el PDF
             document.querySelectorAll('body > *:not(#contrato-pdf-wrapper)').forEach(el => {
                 el.dataset.displayOriginal = el.style.display;
                 el.style.display = 'none';
             });
 
-            // Llamar a la impresión nativa (Guardar como PDF)
+            // 2. Llamar a la impresión nativa (Guardar como PDF)
             window.print();
 
-            // Restaurar la interfaz y volver a ocultar la plantilla
+            // 3. Restaurar la interfaz visual y volver a ocultar la plantilla
             document.querySelectorAll('body > *:not(#contrato-pdf-wrapper)').forEach(el => {
                 el.style.display = el.dataset.displayOriginal || '';
             });
             plantilla.style.position = 'absolute';
             plantilla.style.left = '-9999px';
             plantilla.style.top = '0';
+
+            // 4. Abrir automáticamente el mensaje de WhatsApp preparado para el cliente
+            if (window.linkWhatsAppGlobal) {
+                window.open(window.linkWhatsAppGlobal, '_blank');
+            }
         }
 
         function copiarContrato() {
