@@ -11,7 +11,6 @@
     <!-- Iconos Lucide -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
-        /* Estilos limpios para el documento PDF */
         #contrato-pdf-template {
             font-family: 'Times New Roman', Times, serif;
             font-size: 11pt;
@@ -26,12 +25,9 @@
 
     <!-- Header / Barra Superior con Logo Ancho y Versión a la Derecha -->
     <header class="bg-slate-800 border-b border-slate-700 px-4 py-3 sticky top-0 z-50 flex justify-between items-center shadow-md">
-        <!-- Logo de IbotStore (mínimo una cuarta parte del ancho) -->
         <div class="flex items-center w-1/4 min-w-[110px]">
             <img src="logo.png" alt="IbotStore Logo" class="w-full max-w-[160px] h-auto rounded-lg object-contain bg-slate-900/50 p-1 border border-slate-700">
         </div>
-
-        <!-- Versión en la esquina superior derecha -->
         <div>
             <span id="version-app" class="text-[10px] bg-slate-900 text-emerald-400 px-2.5 py-1 rounded border border-slate-700 font-mono shadow-inner" title="Versión de control de cambios">v2.x</span>
         </div>
@@ -445,6 +441,9 @@
                 const card = document.createElement('div');
                 card.className = "bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2";
                 
+                // Limpiar el teléfono para que solo queden dígitos (evita error en cliente.html)
+                const telLimpio = cliente.telefono_whatsapp ? cliente.telefono_whatsapp.replace(/[^0-9]/g, '') : '';
+
                 let htmlVentas = '';
                 if (cliente.ventas && cliente.ventas.length > 0) {
                     cliente.ventas.forEach(v => {
@@ -457,7 +456,7 @@
                                     <span>Cuotas pendientes: ${cuotasPendientes}</span>
                                 </div>
                                 <p class="text-slate-300">Producto: ${prodModelo}</p>
-                                <a href="https://albundyga.github.io/IbotStore/cliente.html?tel=${cliente.telefono_whatsapp}" target="_blank" class="text-sky-400 hover:underline text-[10px] block mt-1">
+                                <a href="https://albundyga.github.io/IbotStore/cliente.html?tel=${telLimpio}" target="_blank" class="text-sky-400 hover:underline text-[10px] block mt-1">
                                     🔗 Ver portal del cliente
                                 </a>
                             </div>
@@ -473,7 +472,7 @@
                             <h4 class="font-bold text-white text-xs">${cliente.nombre_completo}</h4>
                             <p class="text-[10px] text-slate-400">Cédula: ${cliente.cedula || 'N/D'} | Tel: ${cliente.telefono_whatsapp}</p>
                         </div>
-                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent('Hola ' + cliente.nombre_completo + ', nos comunicamos de IbotStore.')}" target="_blank" class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1">
+                        <a href="https://api.whatsapp.com/send?phone=${telLimpio}&text=${encodeURIComponent('Hola ' + cliente.nombre_completo + ', nos comunicamos de IbotStore.')}" target="_blank" class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1">
                             💬 Chat
                         </a>
                     </div>
@@ -652,6 +651,7 @@
                 const cliente = venta.clientes;
                 const producto = venta.productos;
                 const nombreGrupo = venta.grupo || 'General';
+                const telLimpioCard = cliente.telefono_whatsapp ? cliente.telefono_whatsapp.replace(/[^0-9]/g, '') : '';
 
                 const tRec = `Hola ${cliente.nombre_completo}, te recordamos tu cuota N° ${cuota.numero_cuota} por $${cuota.monto_esperado} con vencimiento el ${cuota.fecha_vencimiento}. ¡Atentos a tu pago!`;
                 const tCon = `Hola ${cliente.nombre_completo}, confirmamos recibido el pago de tu cuota N° ${cuota.numero_cuota} por $${cuota.monto_esperado}. ¡Gracias!`;
@@ -682,10 +682,10 @@
                     </button>
 
                     <div class="grid grid-cols-2 gap-2 mt-2">
-                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent(tRec)}" target="_blank" class="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
+                        <a href="https://api.whatsapp.com/send?phone=${telLimpioCard}&text=${encodeURIComponent(tRec)}" target="_blank" class="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
                             <i data-lucide="message-circle" class="w-4 h-4 text-amber-400"></i> Recordar
                         </a>
-                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent(tCon)}" target="_blank" class="bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-800/60 text-emerald-300 py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
+                        <a href="https://api.whatsapp.com/send?phone=${telLimpioCard}&text=${encodeURIComponent(tCon)}" target="_blank" class="bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-800/60 text-emerald-300 py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition">
                             <i data-lucide="send" class="w-4 h-4 text-emerald-400"></i> Avisar Pago
                         </a>
                     </div>
@@ -742,7 +742,6 @@
                     fotoUrl = publicURL.publicUrl;
                 }
 
-                // 1. Insertar Cliente
                 const { data: clienteData, error: errCliente } = await supabaseClient
                     .from('clientes')
                     .insert([{ 
@@ -757,7 +756,6 @@
                     .single();
                 if (errCliente) throw errCliente;
 
-                // 2. Insertar Venta
                 const { data: ventaData, error: errVenta } = await supabaseClient
                     .from('ventas')
                     .insert([{
@@ -776,7 +774,6 @@
                     .single();
                 if (errVenta) throw errVenta;
 
-                // 3. Generar cuotas automáticamente
                 let cuotasRows = [];
                 let fechaBase = new Date(fechaInicio + 'T00:00:00');
                 
@@ -808,7 +805,6 @@
                 const prodObj = catalogoProductos.find(p => p.id == productoId);
                 const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
 
-                // Llenar datos en la plantilla oculta para el PDF
                 document.getElementById('pdf-parrafo-intro').innerHTML = `Entre los ciudadanos: <strong>FREDDALY NOEMI BETSABE AGUILAR LOPEZ</strong> titular de la Cédula de Identidad <strong>V- 29.660.089</strong>, mayor de edad, de nacionalidad venezolana, domiciliado En Urb. Las Riberas, Carretera Nacional San Juan La Villa, Calle Paragüitas No.57, Municipio Zamora, Estado Aragua, Venezuela, civilmente hábil, quien en lo sucesivo y a los efectos de este contrato se denominará <strong>EL ACREEDOR</strong>, por una parte, y por la otra <strong>${nombre}</strong>, titular de la Cédula de Identidad <strong>${cedula}</strong>, mayor de edad, de nacionalidad venezolana, domiciliado(a) en: <strong>${direccion}</strong>, civilmente hábil, quien a los mismos efectos del presente contrato se denominará <strong>EL(LA) DEUDOR(A)</strong>, deciden celebrar el presente contrato de <strong>COMPRA PROGRAMADA</strong>, que se regirá bajo las siguientes cláusulas:`;
                 
                 document.getElementById('pdf-modelo').innerText = nombreModelo;
@@ -822,7 +818,6 @@
                 document.getElementById('pdf-firma-nombre').innerText = nombre;
                 document.getElementById('pdf-firma-cedula').innerText = cedula;
 
-                // Generar textos para la vista de texto / WhatsApp
                 const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
 
                 const contratoTexto = `CONTRATO DE COMPRA PROGRAMADA\n\nEntre los ciudadanos: FREDDALY NOEMI BETSABE AGUILAR LOPEZ titular de la Cédula de Identidad V- 29.660.089...\n\n(Ver documento PDF oficial generado para impresión y firma).`;
@@ -842,7 +837,6 @@
         }
 
         function descargarPDF() {
-            // 1. Mostrar la plantilla oculta temporalmente para imprimir
             const plantilla = document.getElementById('contrato-pdf-wrapper');
             plantilla.style.position = 'fixed';
             plantilla.style.left = '0';
@@ -854,16 +848,13 @@
             plantilla.style.padding = '40px';
             plantilla.style.overflow = 'auto';
 
-            // Ocultar el resto de la interfaz para que solo salga el contrato
             document.querySelectorAll('body > *:not(#contrato-pdf-wrapper)').forEach(el => {
                 el.dataset.displayOriginal = el.style.display;
                 el.style.display = 'none';
             });
 
-            // 2. Llamar a la impresión nativa (Guardar como PDF)
             window.print();
 
-            // 3. Restaurar la interfaz y volver a ocultar la plantilla
             document.querySelectorAll('body > *:not(#contrato-pdf-wrapper)').forEach(el => {
                 el.style.display = el.dataset.displayOriginal || '';
             });
