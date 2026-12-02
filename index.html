@@ -390,9 +390,7 @@
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5xampuaXJmZ25qcnZya3N3d3FoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMDMwNDIsImV4cCI6MjExMTU3OTA0Mn0.2OMbxsJPW8UFXaXnm0jolMlsdnH5kpcYho9QNXlhCUQ';
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        // --- CONFIGURACIÓN EVOLUTION API (Valores por defecto respaldados por tabla whatsapp_config) ---
-        let EVOLUTION_URL = 'http://3.137.213.50:8080';
-        let EVOLUTION_APIKEY = '*130415475';
+        // --- CONFIGURACIÓN EVOLUTION API VÍA SUPABASE EDGE FUNCTION (HTTPS) ---
         let INSTANCE_NAME = 'ibotstore';
         let whatsappConfigId = null;
 
@@ -401,7 +399,6 @@
         lucide.createIcons();
         document.getElementById('fecha_inicio').valueAsDate = new Date();
 
-        // Cargar configuración de Evolution API desde Supabase
         async function inicializarConfigWhatsApp() {
             try {
                 const { data } = await supabaseClient
@@ -412,18 +409,16 @@
 
                 if (data) {
                     whatsappConfigId = data.id;
-                    EVOLUTION_URL = data.api_url;
-                    EVOLUTION_APIKEY = data.api_key;
                     INSTANCE_NAME = data.instance_name;
                     document.getElementById('wa-instance-label').innerText = INSTANCE_NAME;
                 }
                 verificarEstadoWhatsApp();
             } catch (e) {
-                console.warn('Usando configuración local de Evolution API:', e);
+                console.warn('Iniciando verificación de WhatsApp:', e);
+                verificarEstadoWhatsApp();
             }
         }
 
-        // Abrir y cerrar modal de WhatsApp
         function abrirModalWhatsApp() {
             document.getElementById('modal-whatsapp').classList.remove('hidden');
             verificarEstadoWhatsApp();
@@ -433,7 +428,7 @@
             document.getElementById('modal-whatsapp').classList.add('hidden');
         }
 
-        // Verificar estado de la instancia en Evolution API y actualizar Supabase
+        // Verificar estado de la instancia vía Supabase Edge Function
         async function verificarEstadoWhatsApp() {
             const statusText = document.getElementById('wa-status-text');
             const dotStatus = document.getElementById('wa-dot-status');
@@ -443,11 +438,12 @@
             }
 
             try {
-                const res = await fetch(`${EVOLUTION_URL}/instance/connectionState/${INSTANCE_NAME}`, {
-                    method: 'GET',
-                    headers: { 'apikey': EVOLUTION_APIKEY }
+                const { data, error } = await supabaseClient.functions.invoke('evolution-proxy', {
+                    body: { action: 'status' }
                 });
-                const data = await res.json();
+
+                if (error) throw error;
+
                 const estado = data?.instance?.state || data?.state || 'close';
                 const conectado = estado === 'open';
 
@@ -458,7 +454,6 @@
                     }
                     if (dotStatus) dotStatus.className = 'w-2 h-2 rounded-full bg-emerald-400 absolute top-1.5 right-1.5';
                     
-                    // Ocultar QR si ya está vinculado
                     const imgEl = document.getElementById('qr-whatsapp');
                     const phEl = document.getElementById('qr-placeholder');
                     if (imgEl && phEl) {
@@ -474,7 +469,6 @@
                     if (dotStatus) dotStatus.className = 'w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5';
                 }
 
-                // Sincronizar estado en Supabase
                 if (whatsappConfigId) {
                     await supabaseClient
                         .from('whatsapp_config')
@@ -484,9 +478,9 @@
 
                 return conectado;
             } catch (err) {
-                console.error('Error verificando estado de Evolution API:', err);
+                console.error('Error verificando estado vía Edge Function:', err);
                 if (statusText) {
-                    statusText.innerText = 'Sin respuesta del servidor (Revisa puerto 8080 / HTTPS)';
+                    statusText.innerText = 'Sin respuesta del servidor AWS';
                     statusText.className = 'text-xs font-bold text-rose-400';
                 }
                 if (dotStatus) dotStatus.className = 'w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5';
@@ -494,7 +488,7 @@
             }
         }
 
-        // Generar y mostrar el Código QR en el modal
+        // Generar y mostrar el Código QR vía Supabase Edge Function
         async function cargarQRWhatsApp() {
             const imgElement = document.getElementById('qr-whatsapp');
             const placeholder = document.getElementById('qr-placeholder');
@@ -505,29 +499,29 @@
             placeholder.innerText = 'Generando código QR...';
 
             try {
-                const res = await fetch(`${EVOLUTION_URL}/instance/connect/${INSTANCE_NAME}`, {
-                    method: 'GET',
-                    headers: { 'apikey': EVOLUTION_APIKEY }
+                const { data, error } = await supabaseClient.functions.invoke('evolution-proxy', {
+                    body: { action: 'qr' }
                 });
-                const data = await res.json();
 
-                if (data.base64) {
+                if (error) throw error;
+
+                if (data?.base64) {
                     imgElement.src = data.base64;
                     imgElement.classList.remove('hidden');
                     placeholder.classList.add('hidden');
-                } else if (data.instance?.state === 'open' || data.state === 'open') {
+                } else if (data?.instance?.state === 'open' || data?.state === 'open') {
                     placeholder.innerText = '✅ ¡WhatsApp ya está conectado y activo!';
                     verificarEstadoWhatsApp();
                 } else {
                     placeholder.innerText = 'No se recibió código QR. Verifica la instancia en AWS.';
                 }
             } catch (err) {
-                console.error('Error al obtener QR de Evolution API:', err);
+                console.error('Error al obtener QR vía Edge Function:', err);
                 placeholder.innerText = 'Error de conexión con Evolution API.';
             }
         }
 
-        // Enviar mensaje vía Evolution API + Log en Supabase (con respaldo a WhatsApp Web si falla)
+        // Enviar mensaje vía Edge Function + Log en Supabase
         async function enviarMensajeWhatsAppAPI(telefono, texto, tipo = 'recordatorio_cuota') {
             let numeroLimpio = telefono.replace(/\D/g, '');
             if (numeroLimpio.startsWith('0')) {
@@ -535,33 +529,29 @@
             }
 
             try {
-                const response = await fetch(`${EVOLUTION_URL}/message/sendText/${INSTANCE_NAME}`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'apikey': EVOLUTION_APIKEY
-                    },
-                    body: JSON.stringify({
+                const { data, error } = await supabaseClient.functions.invoke('evolution-proxy', {
+                    body: {
+                        action: 'sendText',
                         number: numeroLimpio,
                         text: texto
-                    })
+                    }
                 });
 
-                const result = await response.json();
+                const exito = !error && !data?.error;
 
                 await supabaseClient.from('whatsapp_logs').insert([{
                     cliente_telefono: numeroLimpio,
                     mensaje: texto,
                     tipo: tipo,
-                    estado: response.ok ? 'enviado' : 'error',
-                    respuesta_api: result
+                    estado: exito ? 'enviado' : 'error',
+                    respuesta_api: data || error
                 }]);
 
-                if (response.ok) {
+                if (exito) {
                     alert('✅ Mensaje enviado automáticamente por WhatsApp.');
                     return true;
                 } else {
-                    throw new Error(result?.message || 'Error en respuesta de API');
+                    throw new Error(data?.message || error?.message || 'Error en API');
                 }
             } catch (error) {
                 console.warn('Fallo envío automático vía API, abriendo WhatsApp Web como respaldo:', error);
