@@ -198,36 +198,39 @@
         </div>
     </div>
 
-    <!-- PLANTILLA OCULTA PARA GENERAR EL PDF CON DISEÑO FORMAL -->
-    <div id="contrato-pdf-template" class="hidden">
-        <h2 style="text-align: center; font-weight: bold; font-size: 14pt; text-transform: uppercase; margin-bottom: 20px; border-bottom: 1px solid #000; padding-bottom: 5px;">CONTRATO DE COMPRA PROGRAMADA</h2>
-        <p id="pdf-parrafo-intro" style="text-align: justify; margin-bottom: 12px;"></p>
-        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLAUSULA PRIMERA: Objeto del Contrato:</strong> EL ACREEDOR ofrece en venta un Equipo de Telefonía Móvil Celular Marca/Modelo: <span id="pdf-modelo"></span>; de segunda mano totalmente funcional y operativo, en excelentes condiciones de apariencia a EL(LA) DEUDOR(A) bajo la figura de COMPRA PROGRAMADA.</p>
-        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLAUSULA SEGUNDA: Términos de Pago:</strong> EL(LA) DEUDOR(A) pagará de manera <span id="pdf-frecuencia"></span> y consecutiva, durante un período de <span id="pdf-cuotas"></span> cuotas cada una de US$<span id="pdf-valor-cuota"></span>; hasta completar un total de US$<span id="pdf-precio"></span>, sin menoscabo de lo establecido en el ORDINAL B de la CLAUSULA DECIMA del presente contrato.</p>
-        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA TERCERA: De la Adjudicación:</strong> EL ACREEDOR realizará las adjudicaciones de fecha de entrega a su total discreción dentro del período estipulado de pago de las cuotas consecutivas.</p>
-        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA CUARTA: De la Entrega:</strong> En la fecha designada en la cláusula anterior, se hará entrega del equipo descrito en la Cláusula Primera a EL(LA) DEUDOR(A), el cual recibirá bajo la figura de venta bajo reserva de dominio, imputándose las cuotas pagadas como saldo inicial, y fijándose las cuotas restantes como saldo pendiente bajo las condiciones arriba descritas. EL(LA) DEUDOR(A) podrá seleccionar el color de su preferencia de los que se encuentren disponibles al momento de la entrega.</p>
-        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA QUINTA:</strong> Ambas partes convienen que el incumplimiento de cualquiera de los pagos por parte de EL(LA) DEUDOR(A), faculta a EL ACREEDOR a considerar resuelto el contrato de pleno derecho e, igualmente, se autoriza a EL ACREEDOR a (en caso que se haya materializado la entrega) recuperar la posesión del objeto de este contrato, sin aviso, notificaciones o trámites de ninguna naturaleza. En este caso, las cuotas pagadas por parte de EL(LA) DEUDOR(A), dada la naturaleza propia del bien vendido, quedarán a favor de EL ACREEDOR, como indemnización y/o compensación por el uso y disfrute del mismo.</p>
-        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA SEXTA: Forma De Pago:</strong> Los pagos de las cuotas se realizarán en efectivo en divisas de los EEUU de Norteamérica en las fechas previstas en la CLAUSULA SEGUNDA del presente contrato. EL ACREEDOR emitirá un recibo a los efectos indicando: Nombre y Número de Cédula de EL(LA) DEUDOR(A), fecha, número de cuota y monto en números y en letras, y lo firmará como constancia de haberlo recibido a su entera satisfacción.</p>
-        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA SÉPTIMA:</strong> Al recibir el pago de la última cuota, EL ACREEDOR queda obligado a entregar factura o nota de entrega a beneficio de EL(LA) DEUDOR(A) sin que medie solicitud del interesado.</p>
-        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA OCTAVA: Garantía:</strong> El ACREEDOR hará entrega de un Equipo Usado con una garantía de 85 días continuos a partir de la fecha de su entrega. En caso de reclamos, EL(LA) DEUDOR(A) consignará el equipo a EL ACREEDOR con descripción por escrito.</p>
-        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLÁUSULA NOVENA:</strong> En caso que EL(LA) DEUDOR(A) hubiese recibido el bien y el mismo sufriese daños o pérdida por causas de fuerza mayor o caso fortuito (robo, hurto, siniestros, etc.), el mismo se obliga a seguir pagando los montos adeudados hasta la culminación de los compromisos adquiridos.</p>
-        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLAUSULA DECIMA: Fuerza Mayor:</strong> En caso de variaciones en las listas de precios oficiales por parte de distribuidores, implicará un ajuste en el valor final que deberá pagar EL(LA) DEUDOR(A) prorrateado en las cuotas pendientes.</p>
-        <p style="text-align: justify; margin-bottom: 12px;"><strong>CLAUSULA DECIMOPRIMERA: Notificaciones:</strong> Domicilio en Villa de Cura, Estado Aragua. Notificaciones electrónicas. EL(LA) DEUDOR(A): WhatsApp <span id="pdf-tel"></span> / Correo: <span id="pdf-email"></span>. EL ACREEDOR: WhatsApp 58-424-3752291 / Correo: lopeznoemi1219@gmail.com.</p>
-        <p style="text-align: justify; margin-bottom: 16px;"><strong>CLAUSULA DECIMOSEGUNDA:</strong> Se elige como fecha de inicio de pago de las cuotas el <span id="pdf-fecha"></span>.</p>
-        <p style="margin-bottom: 30px;">Se emiten dos ejemplares de un mismo tenor.</p>
-        <p style="font-weight: bold; margin-bottom: 40px;">Firman Conformes:</p>
-        <table style="width: 100%; border-collapse: collapse;">
-            <tr>
-                <td style="width: 50%; text-align: center; vertical-align: top;">
-                    <div style="border-top: 1px solid #000; width: 80%; margin: 0 auto 5px auto;"></div>
-                    <strong>EL ACREEDOR</strong><br>FREDDALY NOEMI BETSABE AGUILAR LOPEZ
-                </td>
-                <td style="width: 50%; text-align: center; vertical-align: top;">
-                    <div style="border-top: 1px solid #000; width: 80%; margin: 0 auto 5px auto;"></div>
-                    <strong>EL(LA) DEUDOR(A)</strong><br><span id="pdf-firma-nombre"></span> (<span id="pdf-firma-cedula"></span>)
-                </td>
-            </tr>
-        </table>
+    
+    <!-- PLANTILLA OCULTA PARA GENERAR EL PDF -->
+    <div id="contrato-pdf-wrapper" style="position: absolute; left: -9999px; top: 0; width: 800px; background: #ffffff; padding: 40px; color: #000; font-family: 'Times New Roman', Times, serif;">
+        <div id="contrato-pdf-template">
+            <h2 style="text-align: center; font-weight: bold; font-size: 14pt; text-transform: uppercase; margin-bottom: 20px; border-bottom: 1px solid #000; padding-bottom: 5px;">CONTRATO DE COMPRA PROGRAMADA</h2>
+            <p id="pdf-parrafo-intro" style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"></p>
+            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLAUSULA PRIMERA: Objeto del Contrato:</strong> EL ACREEDOR ofrece en venta un Equipo de Telefonía Móvil Celular Marca/Modelo: <span id="pdf-modelo"></span>; de segunda mano totalmente funcional y operativo, en excelentes condiciones de apariencia a EL(LA) DEUDOR(A) bajo la figura de COMPRA PROGRAMADA.</p>
+            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLAUSULA SEGUNDA: Términos de Pago:</strong> EL(LA) DEUDOR(A) pagará de manera <span id="pdf-frecuencia"></span> y consecutiva, durante un período de <span id="pdf-cuotas"></span> cuotas cada una de US$<span id="pdf-valor-cuota"></span>; hasta completar un total de US$<span id="pdf-precio"></span>, sin menoscabo de lo establecido en el ORDINAL B de la CLAUSULA DECIMA del presente contrato.</p>
+            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA TERCERA: De la Adjudicación:</strong> EL ACREEDOR realizará las adjudicaciones de fecha de entrega a su total discreción dentro del período estipulado de pago de las cuotas consecutivas.</p>
+            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA CUARTA: De la Entrega:</strong> En la fecha designada en la cláusula anterior, se hará entrega del equipo descrito en la Cláusula Primera a EL(LA) DEUDOR(A), el cual recibirá bajo la figura de venta bajo reserva de dominio, imputándose las cuotas pagadas como saldo inicial, y fijándose las cuotas restantes como saldo pendiente bajo las condiciones arriba descritas. EL(LA) DEUDOR(A) podrá seleccionar el color de su preferencia de los que se encuentren disponibles al momento de la entrega.</p>
+            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA QUINTA:</strong> Ambas partes convienen que el incumplimiento de cualquiera de los pagos por parte de EL(LA) DEUDOR(A), faculta a EL ACREEDOR a considerar resuelto el contrato de pleno derecho e, igualmente, se autoriza a EL ACREEDOR a (en caso que se haya materializado la entrega) recuperar la posesión del objeto de este contrato, sin aviso, notificaciones o trámites de ninguna naturaleza. En este caso, las cuotas pagadas por parte de EL(LA) DEUDOR(A), dada la naturaleza propia del bien vendido, quedarán a favor de EL ACREEDOR, como indemnización y/o compensación por el uso y disfrute del mismo.</p>
+            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA SEXTA: Forma De Pago:</strong> Los pagos de las cuotas se realizarán en efectivo en divisas de los EEUU de Norteamérica en las fechas previstas en la CLAUSULA SEGUNDA del presente contrato. EL ACREEDOR emitirá un recibo a los efectos indicando: Nombre y Número de Cédula de EL(LA) DEUDOR(A), fecha, número de cuota y monto en números y en letras, y lo firmará como constancia de haberlo recibido a su entera satisfacción.</p>
+            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA SÉPTIMA:</strong> Al recibir el pago de la última cuota, EL ACREEDOR queda obligado a entregar factura o nota de entrega a beneficio de EL(LA) DEUDOR(A) sin que medie solicitud del interesado.</p>
+            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA OCTAVA: Garantía:</strong> El ACREEDOR hará entrega de un Equipo Usado con una garantía de 85 días continuos a partir de la fecha de su entrega. En caso de reclamos, EL(LA) DEUDOR(A) consignará el equipo a EL ACREEDOR con descripción por escrito.</p>
+            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA NOVENA:</strong> En caso que EL(LA) DEUDOR(A) hubiese recibido el bien y el mismo sufriese daños o pérdida por causas de fuerza mayor o caso fortuito (robo, hurto, siniestros, etc.), el mismo se obliga a seguir pagando los montos adeudados hasta la culminación de los compromisos adquiridos.</p>
+            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLAUSULA DECIMA: Fuerza Mayor:</strong> En caso de variaciones en las listas de precios oficiales por parte de distribuidores, implicará un ajuste en el valor final que deberá pagar EL(LA) DEUDOR(A) prorrateado en las cuotas pendientes.</p>
+            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLAUSULA DECIMOPRIMERA: Notificaciones:</strong> Domicilio en Villa de Cura, Estado Aragua. Notificaciones electrónicas. EL(LA) DEUDOR(A): WhatsApp <span id="pdf-tel"></span> / Correo: <span id="pdf-email"></span>. EL ACREEDOR: WhatsApp 58-424-3752291 / Correo: lopeznoemi1219@gmail.com.</p>
+            <p style="text-align: justify; margin-bottom: 16px; line-height: 1.5;"><strong>CLAUSULA DECIMOSEGUNDA:</strong> Se elige como fecha de inicio de pago de las cuotas el <span id="pdf-fecha"></span>.</p>
+            <p style="margin-bottom: 30px;">Se emiten dos ejemplares de un mismo tenor.</p>
+            <p style="font-weight: bold; margin-bottom: 50px;">Firman Conformes:</p>
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr>
+                    <td style="width: 50%; text-align: center; vertical-align: top;">
+                        <div style="border-top: 1px solid #000; width: 80%; margin: 0 auto 5px auto;"></div>
+                        <strong>EL ACREEDOR</strong><br>FREDDALY NOEMI BETSABE AGUILAR LOPEZ
+                    </td>
+                    <td style="width: 50%; text-align: center; vertical-align: top;">
+                        <div style="border-top: 1px solid #000; width: 80%; margin: 0 auto 5px auto;"></div>
+                        <strong>EL(LA) DEUDOR(A)</strong><br><span id="pdf-firma-nombre"></span> (<span id="pdf-firma-cedula"></span>)
+                    </td>
+                </tr>
+            </table>
+        </div>
     </div>
 
     <!-- MODAL PARA GESTIONAR GRUPOS -->
@@ -693,10 +696,8 @@
             }
         }
 
-        function descargarPDF() {
+       function descargarPDF() {
             const elemento = document.getElementById('contrato-pdf-template');
-            elemento.classList.remove('hidden'); // Mostrar temporalmente para el render
-            
             const opciones = {
                 margin:       15,
                 filename:     'Contrato_Compra_Programada.pdf',
@@ -705,9 +706,7 @@
                 jsPDF:        { unit: 'mm', format: 'letter', orientation: 'portrait' }
             };
 
-            html2pdf().from(elemento).set(opciones).save().then(() => {
-                elemento.classList.add('hidden'); // Volver a ocultar
-            });
+            html2pdf().from(elemento).set(opciones).save();
         }
 
         function copiarContrato() {
