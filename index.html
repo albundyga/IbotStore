@@ -8,12 +8,10 @@
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- SDK de Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <!-- html2pdf.js para exportar el contrato a PDF -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <!-- Iconos Lucide -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
-        /* Estilos limpios para el documento PDF oculto */
+        /* Estilos limpios para el documento PDF */
         #contrato-pdf-template {
             font-family: 'Times New Roman', Times, serif;
             font-size: 11pt;
@@ -26,11 +24,12 @@
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen pb-20">
 
-    <!-- Header / Barra Superior con Logo -->
+    <!-- Header / Barra Superior con Logo y Versión -->
     <header class="bg-slate-800 border-b border-slate-700 px-3 py-2.5 sticky top-0 z-50 flex justify-between items-center shadow-md">
-        <!-- Logo de IbotStore -->
-        <div class="flex items-center gap-2">
+        <!-- Logo de IbotStore y Versión dinámicamente actualizada -->
+        <div class="flex items-center gap-2.5">
             <img src="logo.png" alt="IbotStore Logo" class="h-9 w-auto rounded-lg object-contain bg-slate-900/50 p-0.5 border border-slate-700">
+            <span id="version-app" class="text-[10px] bg-slate-900 text-emerald-400 px-2 py-0.5 rounded border border-slate-700 font-mono shadow-inner" title="Versión de control de cambios">v2.x</span>
         </div>
 
         <!-- Botones de Acceso Rápido -->
@@ -198,7 +197,6 @@
         </div>
     </div>
 
-    
     <!-- PLANTILLA OCULTA PARA GENERAR EL PDF -->
     <div id="contrato-pdf-wrapper" style="position: absolute; left: -9999px; top: 0; width: 800px; background: #ffffff; padding: 40px; color: #000; font-family: 'Times New Roman', Times, serif;">
         <div id="contrato-pdf-template">
@@ -309,6 +307,29 @@
 
         lucide.createIcons();
         document.getElementById('fecha_inicio').valueAsDate = new Date();
+
+        // Función para cargar automáticamente el número de commits de GitHub en la versión
+        async function cargarVersionGit() {
+            try {
+                const respuesta = await fetch('https://api.github.com/repos/albundyga/IbotStore/commits?per_page=1');
+                if (respuesta.ok) {
+                    const linkHeader = respuesta.headers.get('Link');
+                    let totalCommits = 1;
+                    if (linkHeader) {
+                        const match = linkHeader.match(/page=(\d+)>; rel="last"/);
+                        if (match) totalCommits = parseInt(match[1]);
+                    } else {
+                        const data = await respuesta.json();
+                        if (Array.isArray(data)) totalCommits = data.length;
+                    }
+                    document.getElementById('version-app').innerText = `v2.${totalCommits}`;
+                } else {
+                    document.getElementById('version-app').innerText = 'v2.x';
+                }
+            } catch (e) {
+                document.getElementById('version-app').innerText = 'v2.0';
+            }
+        }
 
         function cambiarVista(vista) {
             if(vista === 'lista') {
@@ -696,7 +717,7 @@
             }
         }
 
-      function descargarPDF() {
+        function descargarPDF() {
             // 1. Mostrar la plantilla oculta temporalmente para imprimir
             const plantilla = document.getElementById('contrato-pdf-wrapper');
             plantilla.style.position = 'fixed';
@@ -709,7 +730,7 @@
             plantilla.style.padding = '40px';
             plantilla.style.overflow = 'auto';
 
-            // Ocultar el resto de la interfaz para que solo salga el contrato en el PDF
+            // Ocultar el resto de la interfaz para que solo salga el contrato
             document.querySelectorAll('body > *:not(#contrato-pdf-wrapper)').forEach(el => {
                 el.dataset.displayOriginal = el.style.display;
                 el.style.display = 'none';
@@ -718,7 +739,7 @@
             // 2. Llamar a la impresión nativa (Guardar como PDF)
             window.print();
 
-            // 3. Restaurar la interfaz visual y volver a ocultar la plantilla
+            // 3. Restaurar la interfaz y volver a ocultar la plantilla
             document.querySelectorAll('body > *:not(#contrato-pdf-wrapper)').forEach(el => {
                 el.style.display = el.dataset.displayOriginal || '';
             });
@@ -726,7 +747,7 @@
             plantilla.style.left = '-9999px';
             plantilla.style.top = '0';
 
-            // 4. Abrir automáticamente el mensaje de WhatsApp preparado para el cliente
+            // 4. Abrir automáticamente el WhatsApp del cliente con su mensaje de bienvenida
             if (window.linkWhatsAppGlobal) {
                 window.open(window.linkWhatsAppGlobal, '_blank');
             }
@@ -753,6 +774,7 @@
 
         window.onload = () => {
             cargarCuotasPendientes();
+            cargarVersionGit();
         };
     </script>
 </body>
