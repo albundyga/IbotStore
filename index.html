@@ -51,7 +51,7 @@
             </div>
         </div>
 
-        <!-- VISTA 2: FORMULARIO NUEVA VENTA (Actualizado con Dirección) -->
+        <!-- VISTA 2: FORMULARIO NUEVA VENTA -->
         <div id="vista-nuevo" class="hidden space-y-4">
             <div class="flex items-center justify-between mb-2">
                 <h2 class="text-lg font-bold text-white">Registrar Nueva Venta</h2>
@@ -136,7 +136,7 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Fecha de la 1era Cuota / Entrega</label>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Fecha de la 1era Cuota / Inicio</label>
                     <input type="date" id="fecha_inicio" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
                 </div>
 
@@ -148,12 +148,12 @@
 
     </main>
 
-    <!-- MODAL PARA MOSTRAR CONTRATO Y BIENVENIDA -->
+    <!-- MODAL PARA MOSTRAR CONTRATO OFICIAL Y BIENVENIDA -->
     <div id="modal-contrato" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
         <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col space-y-4 shadow-2xl">
             <div class="flex justify-between items-center border-b border-slate-700 pb-3">
                 <h3 class="font-bold text-base text-white flex items-center gap-2">
-                    <i data-lucide="file-text" class="text-emerald-400"></i> Contrato y Bienvenida Generados
+                    <i data-lucide="file-text" class="text-emerald-400"></i> Contrato de Compra Programada
                 </h3>
                 <button onclick="cerrarModalContrato()" class="text-slate-400 hover:text-white">
                     <i data-lucide="x" class="w-5 h-5"></i>
@@ -163,17 +163,17 @@
             <div class="overflow-y-auto space-y-3 flex-1 pr-1 text-xs">
                 <div>
                     <label class="font-semibold text-slate-300 block mb-1">Mensaje de Bienvenida para WhatsApp:</label>
-                    <textarea id="texto_bienvenida" rows="4" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-slate-200 text-xs focus:outline-none"></textarea>
+                    <textarea id="texto_bienvenida" rows="3" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-slate-200 text-xs focus:outline-none"></textarea>
                 </div>
                 <div>
-                    <label class="font-semibold text-slate-300 block mb-1">Texto del Contrato con los Datos del Cliente:</label>
-                    <textarea id="texto_contrato" rows="12" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-slate-200 text-xs focus:outline-none font-mono"></textarea>
+                    <label class="font-semibold text-slate-300 block mb-1">Texto del Contrato Oficial:</label>
+                    <textarea id="texto_contrato" rows="14" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-slate-200 text-xs focus:outline-none font-mono"></textarea>
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-700">
                 <button onclick="copiarContrato()" class="bg-slate-700 hover:bg-slate-600 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-1.5 transition text-xs">
-                    <i data-lucide="copy" class="w-4 h-4"></i> Copiar Contrato
+                    <i data-lucide="copy" class="w-4 h-4"></i> Copiar Todo
                 </button>
                 <button id="btn-enviar-wa" onclick="enviarWhatsAppContrato()" class="bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-1.5 transition text-xs shadow">
                     <i data-lucide="send" class="w-4 h-4"></i> Enviar por WhatsApp
@@ -255,7 +255,6 @@
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
         let catalogoProductos = [];
-        let datosUltimaVentaTemp = null;
 
         lucide.createIcons();
         document.getElementById('fecha_inicio').valueAsDate = new Date();
@@ -516,7 +515,7 @@
             const precioTotal = parseFloat(document.getElementById('precio_total').value);
             const cantCuotas = parseInt(document.getElementById('cant_cuotas').value);
             const valorCuota = parseFloat(document.getElementById('valor_cuota').value);
-            const frecuencia = document.getElementById('frecuencia').value.toLowerCase();
+            const frecuencia = document.getElementById('frecuencia').value;
             const fechaInicio = document.getElementById('fecha_inicio').value;
 
             if (!grupoSeleccionado) {
@@ -547,7 +546,7 @@
                     fotoUrl = publicURL.publicUrl;
                 }
 
-                // 1. Insertar Cliente con Dirección
+                // 1. Insertar Cliente
                 const { data: clienteData, error: errCliente } = await supabaseClient
                     .from('clientes')
                     .insert([{ 
@@ -587,9 +586,9 @@
                 
                 for (let i = 1; i <= cantCuotas; i++) {
                     let fechaVenc = new Date(fechaBase);
-                    if (frecuencia === 'Quincenal') {
+                    if (frecuencia.toLowerCase().includes('quincenal')) {
                         fechaVenc.setDate(fechaBase.getDate() + (15 * (i - 1)));
-                    } else if (frecuencia === 'Mensual') {
+                    } else if (frecuencia.toLowerCase().includes('mensual')) {
                         fechaVenc.setMonth(fechaBase.getMonth() + (i - 1));
                     } else {
                         fechaVenc.setDate(fechaBase.getDate() + (7 * (i - 1)));
@@ -599,7 +598,7 @@
                         venta_id: ventaData.id,
                         numero_cuota: i,
                         monto_esperado: valorCuota,
-                        fecha_vencimiento: fechaVenc.toISOString().split('T05:00:00')[0] || fechaVenc.toISOString().split('T')[0],
+                        fecha_vencimiento: fechaVenc.toISOString().split('T')[0],
                         pagada: false
                     });
                 }
@@ -610,21 +609,51 @@
                     await supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', grupoSeleccionado);
                 }
 
-                // Generar textos de bienvenida y contrato automático
+                // Generar textos exactos del contrato oficial con los datos del formulario
                 const prodObj = catalogoProductos.find(p => p.id == productoId);
                 const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
 
                 const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
 
-                const textoContratoGenerado = `CONTRATO DE COMPRA PROGRAMADA\n\nEntre los ciudadanos:\nACREEDOR: FREDDALY NOEMI BETSABE AGUILAR LOPEZ, C.I. V-29.660.089, domiciliada en Urb. Las Riberas, San Juan de los Morros, Estado Guárico.\n\nDEUDOR(A): ${nombre}, C.I. ${cedula}, domiciliado(a) en: ${direccion}, Teléfono: ${telefono}, Correo: ${email || 'N/D'}.\n\nSe decide celebrar el presente contrato de COMPRA PROGRAMADA:\n\nCLÁUSULA PRIMERA: Objeto: El Acreedor ofrece en venta un equipo Marca/Modelo: ${nombreModelo} bajo la figura de compra programada.\n\nCLÁUSULA SEGUNDA: Términos de Pago: El(la) Deudor(a) pagará de manera ${frecuencia}, un período de ${cantCuotas} cuotas de US$${valorCuota}, completando un total de US$${precioTotal}.\n\nCLÁUSULA TERCERA: Entrega: Se hará entrega del equipo bajo reserva de dominio conforme al plan de cuotas y adjudicación del grupo ${grupoSeleccionado} (Orden #${n_orden}).\n\nFecha de inicio de compromiso: ${fechaInicio}.\n\nFirman Conformes:\n\nEL ACREEDOR: _____________________\nFREDDALY NOEMI BETSABE AGUILAR LOPEZ\n\nEL(LA) DEUDOR(A): _____________________\n${nombre}\nC.I. ${cedula}`;
+                const contratoOficial = `CONTRATO DE COMPRA PROGRAMADA
+
+Entre los ciudadanos: FREDDALY NOEMI BETSABE AGUILAR LOPEZ titular de la Cédula de Identidad V- 29.660.089, mayor de edad, de nacionalidad venezolana, domiciliado En Urb. Las Riberas, Carretera Nacional San Juan La Villa, Calle Paragüitas No.57, Municipio Zamora, Estado Aragua, Venezuela, civilmente hábil, quien en lo sucesivo y a los efectos de este contrato se denominará EL ACREEDOR, por una parte, y por la otra ${nombre}, titular de la Cédula de Identidad ${cedula}, mayor de edad, de nacionalidad venezolana, domiciliado(a) en: ${direccion}, civilmente hábil, quien a los mismos efectos del presente contrato se denominará EL(LA) DEUDOR(A), deciden celebrar el presente contrato de COMPRA PROGRAMADA, que se regirá bajo las siguientes cláusulas:
+
+CLAUSULA PRIMERA: Objeto del Contrato: EL ACREEDOR ofrece en venta un Equipo de Telefonía Móvil Celular Marca/Modelo: ${nombreModelo}; de segunda mano totalmente funcional y operativo, en excelentes condiciones de apariencia a EL(LA) DEUDOR(A) bajo la figura de COMPRA PROGRAMADA.
+
+CLAUSULA SEGUNDA: Términos de Pago: EL(LA) DEUDOR(A) pagará de manera ${frecuencia} y consecutiva, durante un período de ${cantCuotas} cuotas cada una de US$${valorCuota}; hasta completar un total de US$${precioTotal}, sin menoscabo de lo establecido en el ORDINAL B de la CLAUSULA DECIMA del presente contrato.
+
+CLÁUSULA TERCERA: De la Adjudicación: EL ACREEDOR realizará las adjudicaciones de fecha de entrega a su total discreción dentro del período estipulado de pago de las cuotas consecutivas.
+
+CLÁUSULA CUARTA: De la Entrega: En la fecha designada en la cláusula anterior, se hará entrega del equipo descrito en la Cláusula Primera a EL(LA) DEUDOR(A), el cual recibirá bajo la figura de venta bajo reserva de dominio, imputándose las cuotas pagadas como saldo inicial, y fijándose las cuotas restantes como saldo pendiente bajo las condiciones arriba descritas. EL(LA) DEUDOR(A) podrá seleccionar el color de su preferencia de los que se encuentren disponibles al momento de la entrega.
+
+CLÁUSULA QUINTA: Ambas partes convienen que el incumplimiento de cualquiera de los pagos por parte de EL(LA) DEUDOR(A), faculta a EL ACREEDOR a considerar resuelto el contrato de pleno derecho e, igualmente, se autoriza a EL ACREEDOR a (en caso que se haya materializado la entrega) recuperar la posesión del objeto de este contrato, sin aviso, notificaciones o trámites de ninguna naturaleza. En este caso, las cuotas pagadas por parte de EL(LA) DEUDOR(A), dada la naturaleza propia del bien vendido, quedarán a favor de EL ACREEDOR, como indemnización y/o compensación por el uso y disfrute del mismo.
+
+CLÁUSULA SEXTA: Forma De Pago: Los pagos de las cuotas se realizarán en efectivo en divisas de los EEUU de Norteamérica en las fechas previstas en la CLAUSULA SEGUNDA del presente contrato. EL ACREEDOR emitirá un recibo a los efectos indicando: Nombre y Número de Cédula de EL(LA) DEUDOR(A), fecha, número de cuota y monto en números y en letras, y lo firmará como constancia de haberlo recibido a su entera satisfacción.
+
+CLÁUSULA SÉPTIMA: Al recibir el pago de la última cuota, EL ACREEDOR queda obligado a entregar factura o nota de entrega a beneficio de EL(LA) DEUDOR(A) sin que medie solicitud del interesado.
+
+CLÁUSULA OCTAVA: Garantía: El ACREEDOR hará entrega de un Equipo Usado con una garantía de 85 días continuos a partir de la fecha de su entrega. En caso de reclamos, EL(LA) DEUDOR(A) consignará el equipo a EL ACREEDOR con descripción por escrito.
+
+CLÁUSULA NOVENA: En caso que EL(LA) DEUDOR(A) hubiese recibido el bien y el mismo sufriese daños o pérdida por causas de fuerza mayor o caso fortuito (robo, hurto, siniestros, etc.), el mismo se obliga a seguir pagando los montos adeudados hasta la culminación de los compromisos adquiridos.
+
+CLAUSULA DECIMA: Fuerza Mayor: En caso de variaciones en las listas de precios oficiales por parte de distribuidores, implicará un ajuste en el valor final que deberá pagar EL(LA) DEUDOR(A) prorrateado en las cuotas pendientes.
+
+CLAUSULA DECIMOPRIMERA: Notificaciones: Domicilio en Villa de Cura, Estado Aragua. Notificaciones electrónicas. EL(LA) DEUDOR(A): WhatsApp ${telefono} / Correo: ${email || 'N/D'}. EL ACREEDOR: WhatsApp 58-424-3752291 / Correo: lopeznoemi1219@gmail.com.
+
+CLAUSULA DECIMOSEGUNDA: Se elige como fecha de inicio de pago de las cuotas el ${fechaInicio}.
+
+Se emiten dos ejemplares de un mismo tenor.
+Firman Conformes:
+
+EL ACREEDOR: FREDDALY NOEMI BETSABE AGUILAR LOPEZ
+EL(LA) DEUDOR(A): ${nombre} (${cedula})`;
 
                 document.getElementById('texto_bienvenida').value = mensajeBienvenida;
-                document.getElementById('texto_contrato').value = textoContratoGenerado;
+                document.getElementById('texto_contrato').value = contratoOficial;
 
-                // Guardar enlace para WhatsApp rápido
-                window.linkWhatsAppGlobal = `https://api.whatsapp.com/send?phone=${telefono}&text=${encodeURIComponent(mensajeBienvenida + "\n\n--- CONTRATO ---\n" + textoContratoGenerado)}`;
+                window.linkWhatsAppGlobal = `https://api.whatsapp.com/send?phone=${telefono}&text=${encodeURIComponent(mensajeBienvenida + "\n\n--- CONTRATO ---\n" + contratoOficial)}`;
 
-                // Mostrar modal con los textos listos
                 document.getElementById('modal-contrato').classList.remove('hidden');
                 document.getElementById('form-venta').reset();
                 document.getElementById('fecha_inicio').valueAsDate = new Date();
@@ -637,7 +666,7 @@
         function copiarContrato() {
             const txt = document.getElementById('texto_bienvenida').value + "\n\n" + document.getElementById('texto_contrato').value;
             navigator.clipboard.writeText(txt);
-            alert('¡Contrato y bienvenida copiados al portapapeles!');
+            alert('¡Contrato oficial y bienvenida copiados al portapapeles!');
         }
 
         function enviarWhatsAppContrato() {
@@ -648,14 +677,4 @@
 
         async function marcarPagada(cuotaId) {
             if(!confirm('¿Confirmas que recibiste el pago de esta cuota?')) return;
-            const { error } = await supabaseClient.from('cuotas').update({ pagada: true, fecha_pago: new Date().toISOString() }).eq('id', cuotaId);
-            if(error) alert('Error: ' + error.message);
-            else cargarCuotasPendientes();
-        }
-
-        window.onload = () => {
-            cargarCuotasPendientes();
-        };
-    </script>
-</body>
-</html>
+            const { error } = await supabaseClient.from('cuotas').update({ pagada: true, fecha_
