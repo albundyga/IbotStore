@@ -677,4 +677,14 @@ EL(LA) DEUDOR(A): ${nombre} (${cedula})`;
 
         async function marcarPagada(cuotaId) {
             if(!confirm('¿Confirmas que recibiste el pago de esta cuota?')) return;
-            const { error } = await supabaseClient.from('cuotas').update({ pagada: true, fecha_
+            const { error } = await supabaseClient.from('cuotas').update({ pagada: true, fecha_pago: new Date().toISOString() }).eq('id', cuotaId);
+            if(error) alert('Error: ' + error.message);
+            else cargarCuotasPendientes();
+        }
+
+        window.onload = () => {
+            cargarCuotasPendientes();
+        };
+    </script>
+</body>
+</html>
