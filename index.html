@@ -45,6 +45,9 @@
             <button onclick="cambiarVista('nuevo')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-2.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 shadow-lg transition text-center">
                 <i data-lucide="plus" class="w-4 h-4"></i> Venta
             </button>
+            <button onclick="abrirModalBuscador()" class="bg-sky-600 hover:bg-sky-500 text-white px-2 py-2.5 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-1 shadow-lg transition text-center">
+                <i data-lucide="search" class="w-4 h-4"></i> Buscar
+            </button>
             <button onclick="abrirModalProducto()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-400 px-2 py-2.5 rounded-xl text-[11px] font-medium flex flex-col items-center justify-center gap-1 shadow transition text-center">
                 <i data-lucide="package-plus" class="w-4 h-4"></i> Productos
             </button>
@@ -166,6 +169,28 @@
             </div>
 
         </main>
+    </div>
+
+    <!-- MODAL PARA BUSCAR CLIENTES -->
+    <div id="modal-buscador" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="search" class="text-sky-400"></i> Buscar Cliente
+                </h3>
+                <button onclick="cerrarModalBuscador()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div>
+                <input type="text" id="input-buscar-cliente" oninput="buscarClienteFiltro()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-xs focus:outline-none focus:border-sky-500" placeholder="Escribe el nombre o cédula...">
+            </div>
+
+            <div id="resultados-busqueda-cliente" class="overflow-y-auto space-y-2.5 flex-1 pr-1 text-xs">
+                <p class="text-center text-xs text-slate-500 py-4">Escribe un nombre para buscar...</p>
+            </div>
+        </div>
     </div>
 
     <!-- MODAL PARA MOSTRAR CONTRATO OFICIAL Y BIENVENIDA -->
@@ -368,6 +393,97 @@
         function cerrarModalProducto() {
             document.getElementById('modal-producto').classList.add('hidden');
             document.getElementById('form-nuevo-producto').reset();
+        }
+
+        function abrirModalBuscador() {
+            document.getElementById('modal-buscador').classList.remove('hidden');
+            document.getElementById('input-buscar-cliente').value = '';
+            document.getElementById('resultados-busqueda-cliente').innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Escribe un nombre para buscar...</p>';
+            setTimeout(() => document.getElementById('input-buscar-cliente').focus(), 100);
+        }
+
+        function cerrarModalBuscador() {
+            document.getElementById('modal-buscador').classList.add('hidden');
+        }
+
+        async function buscarClienteFiltro() {
+            const query = document.getElementById('input-buscar-cliente').value.trim();
+            const contenedor = document.getElementById('resultados-busqueda-cliente');
+
+            if (query.length < 2) {
+                contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Escribe al menos 2 letras...</p>';
+                return;
+            }
+
+            contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Buscando...</p>';
+
+            const { data, error } = await supabaseClient
+                .from('clientes')
+                .select(`
+                    id, nombre_completo, cedula, telefono_whatsapp, direccion,
+                    ventas (
+                        grupo, numero_orden_entrega, estado,
+                        productos ( modelo ),
+                        cuotas ( id, numero_cuota, monto_esperado, fecha_vencimiento, pagada )
+                    )
+                `)
+                .ilike('nombre_completo', `%${query}%`)
+                .limit(10);
+
+            if (error) {
+                contenedor.innerHTML = `<p class="text-center text-xs text-red-400 py-4">Error: ${error.message}</p>`;
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">No se encontraron clientes.</p>';
+                return;
+            }
+
+            contenedor.innerHTML = '';
+            data.forEach(cliente => {
+                const card = document.createElement('div');
+                card.className = "bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2";
+                
+                let htmlVentas = '';
+                if (cliente.ventas && cliente.ventas.length > 0) {
+                    cliente.ventas.forEach(v => {
+                        const prodModelo = v.productos ? v.productos.modelo : 'N/D';
+                        const cuotasPendientes = v.cuotas ? v.cuotas.filter(c => !c.pagada).length : 0;
+                        htmlVentas += `
+                            <div class="bg-slate-800/80 p-2 rounded-lg border border-slate-700/50 mt-1.5 text-[11px]">
+                                <div class="flex justify-between font-semibold text-emerald-400">
+                                    <span>${v.grupo} (Orden #${v.numero_orden_entrega})</span>
+                                    <span>Cuotas pendientes: ${cuotasPendientes}</span>
+                                </div>
+                                <p class="text-slate-300">Producto: ${prodModelo}</p>
+                                <a href="https://albundyga.github.io/IbotStore/cliente.html?tel=${cliente.telefono_whatsapp}" target="_blank" class="text-sky-400 hover:underline text-[10px] block mt-1">
+                                    🔗 Ver portal del cliente
+                                </a>
+                            </div>
+                        `;
+                    });
+                } else {
+                    htmlVentas = '<p class="text-[11px] text-slate-400 italic mt-1">Sin ventas registradas.</p>';
+                }
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h4 class="font-bold text-white text-xs">${cliente.nombre_completo}</h4>
+                            <p class="text-[10px] text-slate-400">Cédula: ${cliente.cedula || 'N/D'} | Tel: ${cliente.telefono_whatsapp}</p>
+                        </div>
+                        <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent('Hola ' + cliente.nombre_completo + ', nos comunicamos de IbotStore.')}" target="_blank" class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1">
+                            💬 Chat
+                        </a>
+                    </div>
+                    <div class="mt-1">
+                        <span class="text-[10px] text-slate-400 block">Dir: ${cliente.direccion || 'N/D'}</span>
+                        ${htmlVentas}
+                    </div>
+                `;
+                contenedor.appendChild(card);
+            });
         }
 
         function cerrarModalContrato() {
