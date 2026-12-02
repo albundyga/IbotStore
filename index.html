@@ -1128,12 +1128,12 @@
 
         // 7. Generar el PDF en segundo plano desde #contrato-pdf-wrapper y enviarlo por WhatsApp
         const plantilla = document.getElementById('contrato-pdf-wrapper');
-        // La posicionamos visible en memoria para que html2pdf capture el diseño completo sin que el usuario lo vea
         plantilla.style.position = 'fixed';
         plantilla.style.left = '0';
         plantilla.style.top = '0';
         plantilla.style.zIndex = '-1';
         plantilla.style.background = '#ffffff';
+        plantilla.style.color = '#000000';
         plantilla.style.width = '800px';
         plantilla.style.padding = '30px';
 
@@ -1141,7 +1141,25 @@
             margin: 10,
             filename: `Contrato_${nombre.replace(/\s+/g, '_')}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true },
+            html2canvas: {
+                scale: 2,
+                useCORS: true,
+                onclone: (clonedDoc) => {
+                    // Eliminar estilos globales de Tailwind v4 con oklch() en el clon para evitar el crash de html2canvas
+                    clonedDoc.querySelectorAll('style, link[rel="stylesheet"]').forEach(el => el.remove());
+                    
+                    const wrapper = clonedDoc.getElementById('contrato-pdf-wrapper');
+                    if (wrapper) {
+                        wrapper.style.position = 'static';
+                        wrapper.style.fontFamily = 'Arial, Helvetica, sans-serif';
+                        wrapper.style.fontSize = '12px';
+                        wrapper.style.lineHeight = '1.5';
+                        wrapper.style.color = '#000000';
+                        wrapper.style.backgroundColor = '#ffffff';
+                        wrapper.style.padding = '20px';
+                    }
+                }
+            },
             jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
         };
 
