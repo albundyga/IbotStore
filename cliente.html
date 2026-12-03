@@ -66,11 +66,16 @@
                         <span id="lbl-precio-total" class="font-bold text-white">$0.00</span>
                     </div>
                 </div>
+                <div id="contenedor-link-contrato" class="hidden pt-2 border-t border-slate-700/60">
+                    <a id="link-contrato-cliente" href="#" target="_blank" class="text-xs text-sky-400 hover:underline flex items-center justify-center gap-1.5 font-medium">
+                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Ver / Descargar Contrato Oficial (PDF)
+                    </a>
+                </div>
             </div>
 
             <!-- Botón para reportar pago -->
-            <button onclick="abrirModalReportarPago()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl text-sm font-medium transition flex items-center justify-center gap-2 shadow-lg">
-                <i data-lucide="upload" class="w-4 h-4"></i> Reportar Nuevo Pago Realizado
+            <button onclick="abrirModalReportarPago()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 shadow-lg">
+                <i data-lucide="credit-card" class="w-4 h-4"></i> Reportar / Verificar Pago
             </button>
 
             <!-- Listado de Cuotas -->
@@ -84,12 +89,12 @@
 
     </main>
 
-    <!-- MODAL PARA REPORTAR PAGO -->
-    <div id="modal-reportar" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+    <!-- MODAL PARA REPORTAR / VERIFICAR PAGO -->
+    <div id="modal-reportar" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
         <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md space-y-4 shadow-2xl">
-            <div class="flex justify-between items-center">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
                 <h3 class="font-bold text-base text-white flex items-center gap-2">
-                    <i data-lucide="check-circle" class="text-emerald-400"></i> Reportar Transferencia / Pago
+                    <i data-lucide="check-circle" class="text-emerald-400"></i> Reportar Pago de Cuota
                 </h3>
                 <button onclick="cerrarModalReportarPago()" class="text-slate-400 hover:text-white">
                     <i data-lucide="x" class="w-5 h-5"></i>
@@ -99,24 +104,55 @@
             <form id="form-reporte-pago" onsubmit="enviarReportePago(event)" class="space-y-3">
                 <div>
                     <label class="block text-xs font-medium text-slate-300 mb-1">Cuota a Pagar</label>
-                    <select id="select_cuota_pagar" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
+                    <select id="select_cuota_pagar" required onchange="actualizarMontoSegunCuota()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
                         <option value="">Seleccione cuota pendiente...</option>
                     </select>
                 </div>
+
                 <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Banco Emisor / Método</label>
-                    <input type="text" id="pago_banco" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. Banesco / Pago Móvil / Zelle">
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Método de Pago</label>
+                    <select id="pago_metodo" required onchange="cambiarMetodoPagoUI()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
+                        <option value="Binance">⚡ Binance Pay / USDT (Verificación Automática)</option>
+                        <option value="Pago Móvil">📱 Pago Móvil (Venezuela)</option>
+                        <option value="Transferencia">🏦 Transferencia Bancaria</option>
+                    </select>
                 </div>
+
+                <!-- Banner informativo dinámico según método -->
+                <div id="banner-metodo-info" class="bg-amber-950/40 border border-amber-700/50 p-2.5 rounded-xl text-[11px] text-amber-200 space-y-1">
+                    <p class="font-bold text-amber-400 flex items-center gap-1">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i> Acreditación Instantánea con Binance
+                    </p>
+                    <p>Ingresa el <strong>Order ID</strong> (Binance Pay) o el <strong>TxID / Hash</strong> de tu transferencia en USDT. El sistema lo verificará en tiempo real.</p>
+                </div>
+
+                <!-- Campo Banco (solo visible si es Pago Móvil o Transferencia) -->
+                <div id="campo-banco-origen" class="hidden">
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Banco Emisor</label>
+                    <select id="pago_banco" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
+                        <option value="Banco de Venezuela">Banco de Venezuela (0102)</option>
+                        <option value="Banesco">Banesco (0134)</option>
+                        <option value="Mercantil">Mercantil (0105)</option>
+                        <option value="Provincial">BBVA Provincial (0108)</option>
+                        <option value="Bancaribe">Bancaribe (0114)</option>
+                        <option value="BNC">Banco Nacional de Crédito (0191)</option>
+                        <option value="Bancamiga">Bancamiga (0172)</option>
+                        <option value="Otro Banco">Otro Banco</option>
+                    </select>
+                </div>
+
                 <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Número de Referencia / Comprobante</label>
-                    <input type="text" id="pago_referencia" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. 12345678">
+                    <label id="lbl-referencia" class="block text-xs font-medium text-slate-300 mb-1">Order ID / TxID de Binance</label>
+                    <input type="text" id="pago_referencia" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500 font-mono" placeholder="Ej. 284910384729104">
                 </div>
+
                 <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Monto Pagado ($)</label>
-                    <input type="number" step="0.01" id="pago_monto" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="25.00">
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Monto de la Cuota ($ USD)</label>
+                    <input type="number" step="0.01" id="pago_monto" required readonly class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-emerald-400 font-bold text-sm focus:outline-none">
                 </div>
-                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2.5 rounded-xl shadow transition text-sm">
-                    Enviar Comprobante al Administrador
+
+                <button type="submit" id="btn-submit-pago" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg transition text-sm flex items-center justify-center gap-2">
+                    <i data-lucide="zap" class="w-4 h-4"></i> Verificar Pago en Binance
                 </button>
             </form>
         </div>
@@ -138,7 +174,6 @@
             const urlParams = new URLSearchParams(window.location.search);
             const telUrl = urlParams.get('tel');
             if (telUrl) {
-                // Decodificar correctamente si trae caracteres especiales o símbolos como el +
                 const telDecodificado = decodeURIComponent(telUrl);
                 document.getElementById('input_telefono').value = telDecodificado;
                 buscarClientePorTelefono(telDecodificado);
@@ -152,7 +187,6 @@
                 return;
             }
 
-            // Extraer los últimos 10 dígitos numéricos para hacer una búsqueda flexible y segura
             const telDigitos = telefonoOriginal.replace(/\D/g, '');
             const busquedaParcial = telDigitos.slice(-10);
 
@@ -178,6 +212,8 @@
                     productos ( modelo, precio_referencia )
                 `)
                 .eq('cliente_id', cliente.id)
+                .order('created_at', { ascending: false })
+                .limit(1)
                 .single();
 
             if (errVen || !venta) {
@@ -210,6 +246,13 @@
             document.getElementById('lbl-producto').innerText = venta.productos ? venta.productos.modelo : 'N/D';
             document.getElementById('lbl-precio-total').innerText = '$' + venta.precio_acordado;
 
+            if (venta.contrato_pdf) {
+                document.getElementById('contenedor-link-contrato').classList.remove('hidden');
+                document.getElementById('link-contrato-cliente').href = venta.contrato_pdf;
+            } else {
+                document.getElementById('contenedor-link-contrato').classList.add('hidden');
+            }
+
             renderizarCuotasCliente();
         }
 
@@ -218,6 +261,18 @@
             contenedor.innerHTML = '';
 
             cuotasCliente.forEach(c => {
+                const enRevision = !c.pagada && c.estado_verificacion === 'en_revision';
+                let badgeClase = 'bg-amber-950 text-amber-400 border border-amber-800';
+                let badgeTexto = 'Pendiente';
+
+                if (c.pagada) {
+                    badgeClase = 'bg-emerald-950 text-emerald-400 border border-emerald-800';
+                    badgeTexto = c.metodo_pago === 'Binance' ? 'Pagada (Binance ✓)' : 'Pagada';
+                } else if (enRevision) {
+                    badgeClase = 'bg-sky-950 text-sky-400 border border-sky-800';
+                    badgeTexto = 'En Revisión';
+                }
+
                 const item = document.createElement('div');
                 item.className = `p-3 rounded-xl border text-xs flex justify-between items-center ${c.pagada ? 'bg-slate-800/60 border-emerald-800/40' : 'bg-slate-800 border-slate-700'}`;
                 
@@ -225,11 +280,12 @@
                     <div>
                         <span class="font-bold text-white">Cuota N° ${c.numero_cuota}</span>
                         <p class="text-slate-400 text-[10px]">Vencimiento: ${c.fecha_vencimiento}</p>
+                        ${c.referencia_pago ? `<p class="text-slate-500 text-[10px] font-mono">Ref: ${c.referencia_pago}</p>` : ''}
                     </div>
                     <div class="text-right">
                         <span class="font-bold text-white block">$${c.monto_esperado}</span>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${c.pagada ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-amber-950 text-amber-400 border border-amber-800'}">
-                            ${c.pagada ? 'Pagada' : 'Pendiente'}
+                        <span class="px-2 py-0.5 rounded text-[10px] font-semibold inline-block mt-0.5 ${badgeClase}">
+                            ${badgeTexto}
                         </span>
                     </div>
                 `;
@@ -240,23 +296,70 @@
 
         function abrirModalReportarPago() {
             const select = document.getElementById('select_cuota_pagar');
-            select.innerHTML = '<option value="">Seleccione cuota pendiente...</option>';
+            select.innerHTML = '';
             
-            const pendientes = cuotasCliente.filter(c => !c.pagada);
+            const pendientes = cuotasCliente.filter(c => !c.pagada && c.estado_verificacion !== 'en_revision');
             if (pendientes.length === 0) {
-                alert('¡Felicidades! No tienes cuotas pendientes por pagar.');
+                alert('No tienes cuotas pendientes disponibles para reportar (o ya están en revisión).');
                 return;
             }
 
             pendientes.forEach(c => {
                 const opt = document.createElement('option');
                 opt.value = c.id;
-                opt.textContent = `Cuota #${c.numero_cuota} - Monto: $${c.monto_esperado} (Vence: ${c.fecha_vencimiento})`;
+                opt.dataset.monto = c.monto_esperado;
+                opt.textContent = `Cuota #${c.numero_cuota} - $${c.monto_esperado} (Vence: ${c.fecha_vencimiento})`;
                 select.appendChild(opt);
             });
 
             document.getElementById('pago_monto').value = pendientes[0].monto_esperado;
+            document.getElementById('pago_metodo').value = 'Binance';
+            cambiarMetodoPagoUI();
             document.getElementById('modal-reportar').classList.remove('hidden');
+        }
+
+        function actualizarMontoSegunCuota() {
+            const select = document.getElementById('select_cuota_pagar');
+            const opcionSeleccionada = select.options[select.selectedIndex];
+            if (opcionSeleccionada && opcionSeleccionada.dataset.monto) {
+                document.getElementById('pago_monto').value = opcionSeleccionada.dataset.monto;
+            }
+        }
+
+        function cambiarMetodoPagoUI() {
+            const metodo = document.getElementById('pago_metodo').value;
+            const banner = document.getElementById('banner-metodo-info');
+            const campoBanco = document.getElementById('campo-banco-origen');
+            const lblRef = document.getElementById('lbl-referencia');
+            const inputRef = document.getElementById('pago_referencia');
+            const btnSubmit = document.getElementById('btn-submit-pago');
+
+            if (metodo === 'Binance') {
+                campoBanco.classList.add('hidden');
+                lblRef.innerText = 'Order ID / TxID de Binance';
+                inputRef.placeholder = 'Ej. 284910384729104';
+                banner.className = 'bg-amber-950/40 border border-amber-700/50 p-2.5 rounded-xl text-[11px] text-amber-200 space-y-1';
+                banner.innerHTML = `
+                    <p class="font-bold text-amber-400 flex items-center gap-1">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i> Acreditación Instantánea con Binance
+                    </p>
+                    <p>Ingresa el <strong>Order ID</strong> (Binance Pay) o el <strong>TxID / Hash</strong> de tu envío en USDT. El sistema lo verificará automáticamente en tiempo real.</p>
+                `;
+                btnSubmit.innerHTML = `<i data-lucide="zap" class="w-4 h-4"></i> Verificar Pago en Binance`;
+            } else {
+                campoBanco.classList.remove('hidden');
+                lblRef.innerText = 'Número de Referencia Bancaria';
+                inputRef.placeholder = 'Ej. 00123456';
+                banner.className = 'bg-sky-950/40 border border-sky-700/50 p-2.5 rounded-xl text-[11px] text-sky-200 space-y-1';
+                banner.innerHTML = `
+                    <p class="font-bold text-sky-400 flex items-center gap-1">
+                        <i data-lucide="clock" class="w-3.5 h-3.5"></i> Verificación por Administración
+                    </p>
+                    <p>Tu reporte quedará en estado <strong>En Revisión</strong> y será aprobado una vez confirmado en la cuenta bancaria.</p>
+                `;
+                btnSubmit.innerHTML = `<i data-lucide="send" class="w-4 h-4"></i> Enviar Comprobante a Revisión`;
+            }
+            lucide.createIcons();
         }
 
         function cerrarModalReportarPago() {
@@ -267,25 +370,66 @@
         async function enviarReportePago(e) {
             e.preventDefault();
             const cuotaId = document.getElementById('select_cuota_pagar').value;
+            const metodo = document.getElementById('pago_metodo').value;
+            const referencia = document.getElementById('pago_referencia').value.trim();
             const banco = document.getElementById('pago_banco').value;
-            const referencia = document.getElementById('pago_referencia').value;
-            const monto = document.getElementById('pago_monto').value;
 
-            const { error } = await supabaseClient
-                .from('cuotas')
-                .update({ 
-                    pagada: true, 
-                    fecha_pago: new Date().toISOString(),
-                    metodo_pago: `${banco} (Ref: ${referencia})`
-                })
-                .eq('id', cuotaId);
+            const btnSubmit = document.getElementById('btn-submit-pago');
+            const textoOriginal = btnSubmit.innerHTML;
+            btnSubmit.disabled = true;
 
-            if (error) {
-                alert('Error al registrar el pago: ' + error.message);
-            } else {
-                alert('¡Pago reportado con éxito! Su comprobante ha sido registrado y será verificado.');
-                cerrarModalReportarPago();
-                buscarClientePorTelefono(clienteActual.telefono_whatsapp);
+            try {
+                if (metodo === 'Binance') {
+                    btnSubmit.innerHTML = 'Consultando API de Binance...';
+
+                    const { data, error } = await supabaseClient.functions.invoke('verificar-pago-binance', {
+                        body: {
+                            cuota_id: cuotaId,
+                            referencia: referencia
+                        }
+                    });
+
+                    if (error) {
+                        throw new Error(error.message || 'Error de comunicación con el servidor.');
+                    }
+
+                    if (data && data.ok) {
+                        alert('✅ ' + data.message);
+                        cerrarModalReportarPago();
+                        buscarClientePorTelefono(clienteActual.telefono_whatsapp);
+                    } else {
+                        alert('⚠️ ' + (data?.message || 'No se pudo verificar el pago en Binance.'));
+                    }
+                } else {
+                    // Flujo para Pago Móvil o Transferencia Bancaria (queda en revisión)
+                    btnSubmit.innerHTML = 'Enviando reporte...';
+
+                    const { error } = await supabaseClient
+                        .from('cuotas')
+                        .update({
+                            metodo_pago: `${metodo} - ${banco}`,
+                            referencia_pago: referencia,
+                            estado_verificacion: 'en_revision'
+                        })
+                        .eq('id', cuotaId);
+
+                    if (error) {
+                        if (error.code === '23505') {
+                            throw new Error('Ese número de referencia ya fue reportado anteriormente.');
+                        }
+                        throw error;
+                    }
+
+                    alert('✅ Reporte enviado. Tu pago quedó "En Revisión" y será acreditado al verificarse en el banco.');
+                    cerrarModalReportarPago();
+                    buscarClientePorTelefono(clienteActual.telefono_whatsapp);
+                }
+            } catch (err) {
+                alert('Error: ' + err.message);
+            } finally {
+                btnSubmit.disabled = false;
+                btnSubmit.innerHTML = textoOriginal;
+                lucide.createIcons();
             }
         }
     </script>
