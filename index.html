@@ -371,7 +371,7 @@
         </div>
     </div>
 
-    <!-- MODAL NIVEL 2: FICHA COMPLETA DEL CLIENTE + FOTO CÉDULA -->
+    <!-- MODAL NIVEL 2: FICHA COMPLETA DEL CLIENTE + FOTO CÉDULA + CONTRATO PDF -->
     <div id="modal-ficha-cliente" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
         <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col space-y-4 shadow-2xl">
             <div class="flex justify-between items-center border-b border-slate-700 pb-3">
@@ -690,7 +690,7 @@
                 .select(`
                     id, nombre_completo, cedula, telefono_whatsapp, direccion, foto_cedula,
                     ventas (
-                        grupo, numero_orden_entrega, estado,
+                        grupo, numero_orden_entrega, estado, contrato_pdf,
                         productos ( modelo ),
                         cuotas ( id, numero_cuota, monto_esperado, fecha_vencimiento, pagada )
                     )
@@ -714,12 +714,17 @@
                 card.className = "bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2";
                 
                 const telCodificado = encodeURIComponent(cliente.telefono_whatsapp);
+                const contratosUrls = (cliente.ventas || []).map(v => v.contrato_pdf).filter(Boolean).join(',');
 
                 let htmlVentas = '';
                 if (cliente.ventas && cliente.ventas.length > 0) {
                     cliente.ventas.forEach(v => {
                         const prodModelo = v.productos ? v.productos.modelo : 'N/D';
                         const cuotasPendientes = v.cuotas ? v.cuotas.filter(c => !c.pagada).length : 0;
+                        const linkContrato = v.contrato_pdf
+                            ? `<a href="${v.contrato_pdf}" target="_blank" class="text-emerald-400 hover:underline text-[10px] block mt-0.5">📄 Ver Contrato PDF guardado</a>`
+                            : '';
+
                         htmlVentas += `
                             <div class="bg-slate-800/80 p-2 rounded-lg border border-slate-700/50 mt-1.5 text-[11px]">
                                 <div class="flex justify-between font-semibold text-emerald-400">
@@ -730,6 +735,7 @@
                                 <a href="https://albundyga.github.io/IbotStore/cliente.html?tel=${telCodificado}" target="_blank" class="text-sky-400 hover:underline text-[10px] block mt-1">
                                     🔗 Ver portal del cliente
                                 </a>
+                                ${linkContrato}
                             </div>
                         `;
                     });
@@ -747,7 +753,7 @@
                             <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent('Hola ' + cliente.nombre_completo + ', nos comunicamos de IbotStore.')}" target="_blank" class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1">
                                 💬 Chat
                             </a>
-                            <button onclick="eliminarClienteCompleto('${cliente.id}', '${cliente.foto_cedula || ''}')" class="bg-rose-950 text-rose-400 border border-rose-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-rose-900 transition" title="Eliminar cliente y datos">
+                            <button onclick="eliminarClienteCompleto('${cliente.id}', '${cliente.foto_cedula || ''}', '${contratosUrls}')" class="bg-rose-950 text-rose-400 border border-rose-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-rose-900 transition" title="Eliminar cliente y datos">
                                 🗑️
                             </button>
                         </div>
@@ -761,19 +767,27 @@
             });
         }
 
-        async function eliminarClienteCompleto(clienteId, fotoUrl) {
-            if (!confirm('¿Estás seguro de eliminar este cliente y todos sus datos asociados (ventas, cuotas y fotos)?')) return;
+        async function eliminarClienteCompleto(clienteId, fotoUrl, contratosUrls = '') {
+            if (!confirm('¿Estás seguro de eliminar este cliente y todos sus datos asociados (ventas, cuotas, fotos y contratos)?')) return;
 
             try {
+                // 1. Borrar foto de cédula en Storage
                 if (fotoUrl) {
                     const partesUrl = fotoUrl.split('/');
                     const nombreArchivo = partesUrl[partesUrl.length - 1];
-                    
-                    await supabaseClient.storage
-                        .from('cedulas')
-                        .remove([nombreArchivo]);
+                    await supabaseClient.storage.from('cedulas').remove([nombreArchivo]);
                 }
 
+                // 2. Borrar contratos PDF asociados en Storage
+                if (contratosUrls) {
+                    const listaContratos = contratosUrls.split(',').filter(Boolean);
+                    const archivosContratos = listaContratos.map(url => url.split('/').pop());
+                    if (archivosContratos.length > 0) {
+                        await supabaseClient.storage.from('contratos').remove(archivosContratos);
+                    }
+                }
+
+                // 3. Borrar cliente (CASCADE elimina ventas y cuotas)
                 const { error } = await supabaseClient
                     .from('clientes')
                     .delete()
@@ -918,7 +932,7 @@
             const { data, error } = await supabaseClient
                 .from('ventas')
                 .select(`
-                    id, grupo, numero_orden_entrega, precio_acordado, cantidad_cuotas, valor_cuota, frecuencia, fecha_inicio, estado,
+                    id, grupo, numero_orden_entrega, precio_acordado, cantidad_cuotas, valor_cuota, frecuencia, fecha_inicio, estado, contrato_pdf,
                     clientes ( id, nombre_completo, cedula, telefono_whatsapp, direccion, email, foto_cedula, fecha_registro ),
                     productos ( modelo ),
                     cuotas ( id, numero_cuota, monto_esperado, fecha_vencimiento, pagada, fecha_pago )
@@ -970,7 +984,7 @@
             document.getElementById('modal-grupo-usuarios').classList.add('hidden');
         }
 
-        // --- NIVEL 2: FICHA COMPLETA DEL PARTICIPANTE Y FOTO DE CÉDULA ---
+        // --- NIVEL 2: FICHA COMPLETA DEL PARTICIPANTE, FOTO CÉDULA Y CONTRATO PDF ---
         function abrirFichaParticipante(indexVenta) {
             const venta = ventasGrupoActual[indexVenta];
             if (!venta) return;
@@ -995,6 +1009,14 @@
                        Sin foto de cédula adjunta en el expediente.
                    </div>`;
 
+            const bloqueContrato = venta.contrato_pdf
+                ? `<a href="${venta.contrato_pdf}" target="_blank" class="w-full bg-emerald-950/70 hover:bg-emerald-900/90 border border-emerald-700 text-emerald-300 font-bold py-2.5 rounded-xl transition flex items-center justify-center gap-2 text-xs">
+                       <i data-lucide="file-text" class="w-4 h-4"></i> Ver / Descargar Contrato PDF
+                   </a>`
+                : `<div class="bg-slate-900/60 border border-dashed border-slate-700 p-2.5 rounded-xl text-center text-[10px] text-slate-500">
+                       Contrato PDF no archivado en la nube para esta venta.
+                   </div>`;
+
             contenedor.innerHTML = `
                 <div class="bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2">
                     <div class="flex justify-between items-start border-b border-slate-800 pb-2">
@@ -1016,6 +1038,7 @@
                 </div>
 
                 ${bloqueFoto}
+                ${bloqueContrato}
 
                 <div class="bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-1.5 text-[11px]">
                     <span class="font-bold text-slate-300 block border-b border-slate-800 pb-1">Resumen del Plan Adquirido</span>
@@ -1228,7 +1251,7 @@
             const btnSubmit = e.target.querySelector('button[type="submit"]');
             const textoOriginalBtn = btnSubmit.innerHTML;
             btnSubmit.disabled = true;
-            btnSubmit.innerHTML = 'Guardando y enviando contrato por WhatsApp...';
+            btnSubmit.innerHTML = 'Guardando, archivando PDF y enviando...';
 
             const grupoSeleccionado = document.getElementById('grupo_select').value;
             const n_orden = document.getElementById('n_orden').value;
@@ -1342,23 +1365,7 @@
                 const prodObj = catalogoProductos.find(p => p.id == productoId);
                 const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
 
-                // 4. Mensaje de Bienvenida exacto
-                const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
-
-                const proxyUrl = 'https://nqjjnirfgnjrvrkswwqh.supabase.co/functions/v1/evolution-proxy';
-
-                // 5. Enviar Mensaje de Bienvenida por WhatsApp
-                await fetch(proxyUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: 'sendText',
-                        number: telefono,
-                        text: mensajeBienvenida
-                    })
-                });
-
-                // 6. Generar el PDF nativo con jsPDF puro (100% inmune a oklch de Tailwind)
+                // 4. Generar el PDF nativo con jsPDF puro
                 const { jsPDF } = window.jspdf;
                 const doc = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait' });
 
@@ -1424,8 +1431,50 @@
                 doc.text(`${nombre} (${cedula})`, 157, y, { align: "center" });
 
                 const pdfBase64Limpio = doc.output('datauristring').split(',')[1];
+                const pdfBlob = doc.output('blob');
 
-                // 7. Enviar PDF por WhatsApp vía Evolution API
+                // 5. Subir el PDF al bucket 'contratos' en Supabase Storage y guardar URL en 'ventas'
+                try {
+                    const nombreArchivoPdf = `${Date.now()}_Contrato_${nombre.replace(/\s+/g, '_')}.pdf`;
+                    const { error: errUploadPdf } = await supabaseClient.storage
+                        .from('contratos')
+                        .upload(nombreArchivoPdf, pdfBlob, { contentType: 'application/pdf' });
+
+                    if (!errUploadPdf) {
+                        const { data: urlPdfData } = supabaseClient.storage
+                            .from('contratos')
+                            .getPublicUrl(nombreArchivoPdf);
+
+                        if (urlPdfData?.publicUrl) {
+                            await supabaseClient
+                                .from('ventas')
+                                .update({ contrato_pdf: urlPdfData.publicUrl })
+                                .eq('id', ventaData.id);
+                        }
+                    } else {
+                        console.warn('No se pudo archivar el PDF en Supabase Storage:', errUploadPdf.message);
+                    }
+                } catch (storageErr) {
+                    console.warn('Aviso al guardar copia en Storage:', storageErr);
+                }
+
+                // 6. Mensaje de Bienvenida exacto
+                const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
+
+                const proxyUrl = 'https://nqjjnirfgnjrvrkswwqh.supabase.co/functions/v1/evolution-proxy';
+
+                // 7. Enviar Mensaje de Bienvenida por WhatsApp
+                await fetch(proxyUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'sendText',
+                        number: telefono,
+                        text: mensajeBienvenida
+                    })
+                });
+
+                // 8. Enviar PDF por WhatsApp vía Evolution API
                 const resPdf = await fetch(proxyUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1439,9 +1488,9 @@
                 });
 
                 if (resPdf.ok) {
-                    alert('✅ Venta guardada. Bienvenida y Contrato PDF enviados automáticamente por WhatsApp.');
+                    alert('✅ Venta guardada. Contrato archivado en la nube y enviado por WhatsApp.');
                 } else {
-                    alert('⚠️ Venta guardada y bienvenida enviada, pero hubo un problema enviando el PDF.');
+                    alert('⚠️ Venta guardada y archivada, pero hubo un problema enviando el PDF por WhatsApp.');
                 }
 
                 // Limpiar formulario y volver a la lista
