@@ -215,7 +215,8 @@
                 return;
             }
 
-            const venta = ventas.find(v => v.estado === 'activa') || ventas[ventas.length - 1];
+            // Seleccionar la venta activa o la última registrada
+            const venta = ventas.find(v => v.estado === 'activa' || !v.estado) || ventas[ventas.length - 1];
             const cliente = clientes.find(c => c.id === venta.cliente_id) || clientes[0];
 
             clienteActual = cliente;
