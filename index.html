@@ -8,8 +8,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- SDK de Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <!-- html2pdf.js para exportar el contrato a PDF -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- jsPDF puro para generar contratos PDF nativos sin conflictos de CSS/Tailwind -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <!-- Iconos Lucide -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
@@ -23,7 +23,6 @@
             padding: 20px;
         }
     </style>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen pb-20">
 
@@ -282,40 +281,6 @@
                     <i data-lucide="send" class="w-4 h-4"></i> WhatsApp
                 </button>
             </div>
-        </div>
-    </div>
-
-    <!-- PLANTILLA OCULTA PARA GENERAR EL PDF -->
-    <div id="contrato-pdf-wrapper" style="position: absolute; left: -9999px; top: 0; width: 800px; background: #ffffff; padding: 40px; color: #000; font-family: 'Times New Roman', Times, serif;">
-        <div id="contrato-pdf-template">
-            <h2 style="text-align: center; font-weight: bold; font-size: 14pt; text-transform: uppercase; margin-bottom: 20px; border-bottom: 1px solid #000; padding-bottom: 5px;">CONTRATO DE COMPRA PROGRAMADA</h2>
-            <p id="pdf-parrafo-intro" style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"></p>
-            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLAUSULA PRIMERA: Objeto del Contrato:</strong> EL ACREEDOR ofrece en venta un Equipo de Telefonía Móvil Celular Marca/Modelo: <span id="pdf-modelo"></span>; de segunda mano totalmente funcional y operativo, en excelentes condiciones de apariencia a EL(LA) DEUDOR(A) bajo la figura de COMPRA PROGRAMADA.</p>
-            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLAUSULA SEGUNDA: Términos de Pago:</strong> EL(LA) DEUDOR(A) pagará de manera <span id="pdf-frecuencia"></span> y consecutiva, durante un período de <span id="pdf-cuotas"></span> cuotas cada una de US$<span id="pdf-valor-cuota"></span>; hasta completar un total de US$<span id="pdf-precio"></span>, sin menoscabo de lo establecido en el ORDINAL B de la CLAUSULA DECIMA del presente contrato.</p>
-            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA TERCERA: De la Adjudicación:</strong> EL ACREEDOR realizará las adjudicaciones de fecha de entrega a su total discreción dentro del período estipulado de pago de las cuotas consecutivas.</p>
-            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA CUARTA: De la Entrega:</strong> En la fecha designada en la cláusula anterior, se hará entrega del equipo descrito en la Cláusula Primera a EL(LA) DEUDOR(A), el cual recibirá bajo la figura de venta bajo reserva de dominio, imputándose las cuotas pagadas como saldo inicial, y fijándose las cuotas restantes como saldo pendiente bajo las condiciones arriba descritas. EL(LA) DEUDOR(A) podrá seleccionar el color de su preferencia de los que se encuentren disponibles al momento de la entrega.</p>
-            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA QUINTA:</strong> Ambas partes convienen que el incumplimiento de cualquiera de los pagos por parte de EL(LA) DEUDOR(A), faculta a EL ACREEDOR a considerar resuelto el contrato de pleno derecho e, igualmente, se autoriza a EL ACREEDOR a (en caso que se haya materializado la entrega) recuperar la posesión del objeto de este contrato, sin aviso, notificaciones o trámites de ninguna naturaleza. En este caso, las cuotas pagadas por parte de EL(LA) DEUDOR(A), dada la naturaleza propia del bien vendido, quedarán a favor de EL ACREEDOR, como indemnización y/o compensación por el uso y disfrute del mismo.</p>
-            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA SEXTA: Forma De Pago:</strong> Los pagos de las cuotas se realizarán en efectivo en divisas de los EEUU de Norteamérica en las fechas previstas en la CLAUSULA SEGUNDA del presente contrato. EL ACREEDOR emitirá un recibo a los efectos indicando: Nombre y Número de Cédula de EL(LA) DEUDOR(A), fecha, número de cuota y monto en números y en letras, y lo firmará como constancia de haberlo recibido a su entera satisfacción.</p>
-            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA SÉPTIMA:</strong> Al recibir el pago de la última cuota, EL ACREEDOR queda obligado a entregar factura o nota de entrega a beneficio de EL(LA) DEUDOR(A) sin que medie solicitud del interesado.</p>
-            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA OCTAVA: Garantía:</strong> El ACREEDOR hará entrega de un Equipo Usado con una garantía de 85 días continuos a partir de la fecha de su entrega. En caso de reclamos, EL(LA) DEUDOR(A) consignará el equipo a EL ACREEDOR con descripción por escrito.</p>
-            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLÁUSULA NOVENA:</strong> En caso que EL(LA) DEUDOR(A) hubiese recibido el bien y el mismo sufriese daños o pérdida por causas de fuerza mayor o caso fortuito (robo, hurto, siniestros, etc.), el mismo se obliga a seguir pagando los montos adeudados hasta la culminación de los compromisos adquiridos.</p>
-            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLAUSULA DECIMA: Fuerza Mayor:</strong> En caso de variaciones en las listas de precios oficiales por parte de distribuidores, implicará un ajuste en el valor final que deberá pagar EL(LA) DEUDOR(A) prorrateado en las cuotas pendientes.</p>
-            <p style="text-align: justify; margin-bottom: 12px; line-height: 1.5;"><strong>CLAUSULA DECIMOPRIMERA: Notificaciones:</strong> Domicilio en Villa de Cura, Estado Aragua. Notificaciones electrónicas. EL(LA) DEUDOR(A): WhatsApp <span id="pdf-tel"></span> / Correo: <span id="pdf-email"></span>. EL ACREEDOR: WhatsApp 58-424-3752291 / Correo: lopeznoemi1219@gmail.com.</p>
-            <p style="text-align: justify; margin-bottom: 16px; line-height: 1.5;"><strong>CLAUSULA DECIMOSEGUNDA:</strong> Se elige como fecha de inicio de pago de las cuotas el <span id="pdf-fecha"></span>.</p>
-            <p style="margin-bottom: 30px;">Se emiten dos ejemplares de un mismo tenor.</p>
-            <p style="font-weight: bold; margin-bottom: 50px;">Firman Conformes:</p>
-            <table style="width: 100%; border-collapse: collapse;">
-                <tr>
-                    <td style="width: 50%; text-align: center; vertical-align: top;">
-                        <div style="border-top: 1px solid #000; width: 80%; margin: 0 auto 5px auto;"></div>
-                        <strong>EL ACREEDOR</strong><br>FREDDALY NOEMI BETSABE AGUILAR LOPEZ
-                    </td>
-                    <td style="width: 50%; text-align: center; vertical-align: top;">
-                        <div style="border-top: 1px solid #000; width: 80%; margin: 0 auto 5px auto;"></div>
-                        <strong>EL(LA) DEUDOR(A)</strong><br><span id="pdf-firma-nombre"></span> (<span id="pdf-firma-cedula"></span>)
-                    </td>
-                </tr>
-            </table>
         </div>
     </div>
 
@@ -687,7 +652,6 @@
                 const card = document.createElement('div');
                 card.className = "bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2";
                 
-                // Codificar el teléfono para la URL
                 const telCodificado = encodeURIComponent(cliente.telefono_whatsapp);
 
                 let htmlVentas = '';
@@ -736,12 +700,10 @@
             });
         }
 
-        // Función para eliminar cliente en cascada y limpiar foto en Storage
         async function eliminarClienteCompleto(clienteId, fotoUrl) {
             if (!confirm('¿Estás seguro de eliminar este cliente y todos sus datos asociados (ventas, cuotas y fotos)?')) return;
 
             try {
-                // 1. Si tiene foto en el Storage, la borramos primero
                 if (fotoUrl) {
                     const partesUrl = fotoUrl.split('/');
                     const nombreArchivo = partesUrl[partesUrl.length - 1];
@@ -751,7 +713,6 @@
                         .remove([nombreArchivo]);
                 }
 
-                // 2. Borrar al cliente de la tabla 'clientes' (con CASCADE en Supabase se borran sus ventas y cuotas)
                 const { error } = await supabaseClient
                     .from('clientes')
                     .delete()
@@ -760,7 +721,7 @@
                 if (error) throw error;
 
                 alert('Cliente y datos asociados eliminados correctamente.');
-                buscarClienteFiltro(); // Actualizar listado del buscador
+                buscarClienteFiltro();
 
             } catch (err) {
                 alert('Error al eliminar el cliente: ' + err.message);
@@ -1096,26 +1057,12 @@
                 const prodObj = catalogoProductos.find(p => p.id == productoId);
                 const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
 
-                // 4. Llenar datos en la plantilla oculta para el PDF
-                document.getElementById('pdf-parrafo-intro').innerHTML = `Entre los ciudadanos: <strong>FREDDALY NOEMI BETSABE AGUILAR LOPEZ</strong> titular de la Cédula de Identidad <strong>V- 29.660.089</strong>, mayor de edad, de nacionalidad venezolana, domiciliado En Urb. Las Riberas, Carretera Nacional San Juan La Villa, Calle Paragüitas No.57, Municipio Zamora, Estado Aragua, Venezuela, civilmente hábil, quien en lo sucesivo y a los efectos de este contrato se denominará <strong>EL ACREEDOR</strong>, por una parte, y por la otra <strong>${nombre}</strong>, titular de la Cédula de Identidad <strong>${cedula}</strong>, mayor de edad, de nacionalidad venezolana, domiciliado(a) en: <strong>${direccion}</strong>, civilmente hábil, quien a los mismos efectos del presente contrato se denominará <strong>EL(LA) DEUDOR(A)</strong>, deciden celebrar el presente contrato de <strong>COMPRA PROGRAMADA</strong>, que se regirá bajo las siguientes cláusulas:`;
-                
-                document.getElementById('pdf-modelo').innerText = nombreModelo;
-                document.getElementById('pdf-frecuencia').innerText = frecuencia;
-                document.getElementById('pdf-cuotas').innerText = cantCuotas;
-                document.getElementById('pdf-valor-cuota').innerText = valorCuota;
-                document.getElementById('pdf-precio').innerText = precioTotal;
-                document.getElementById('pdf-tel').innerText = telefono;
-                document.getElementById('pdf-email').innerText = email || 'N/D';
-                document.getElementById('pdf-fecha').innerText = fechaInicio;
-                document.getElementById('pdf-firma-nombre').innerText = nombre;
-                document.getElementById('pdf-firma-cedula').innerText = cedula;
-
-                // 5. Mensaje de Bienvenida exacto
+                // 4. Mensaje de Bienvenida exacto
                 const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
 
                 const proxyUrl = 'https://nqjjnirfgnjrvrkswwqh.supabase.co/functions/v1/evolution-proxy';
 
-                // 6. Enviar Mensaje de Bienvenida por WhatsApp
+                // 5. Enviar Mensaje de Bienvenida por WhatsApp
                 await fetch(proxyUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1126,42 +1073,74 @@
                     })
                 });
 
-                // 7. Generar el PDF en segundo plano con un contenedor totalmente aislado de Tailwind
-                const plantillaOriginal = document.getElementById('contrato-pdf-wrapper');
-                
-                const contenedorTemporal = document.createElement('div');
-                contenedorTemporal.style.position = 'fixed';
-                contenedorTemporal.style.left = '-9999px';
-                contenedorTemporal.style.top = '0';
-                contenedorTemporal.style.width = '800px';
-                contenedorTemporal.style.backgroundColor = '#ffffff';
-                contenedorTemporal.style.color = '#000000';
-                contenedorTemporal.style.fontFamily = 'Arial, Helvetica, sans-serif';
-                contenedorTemporal.style.fontSize = '12px';
-                contenedorTemporal.style.lineHeight = '1.6';
-                contenedorTemporal.style.padding = '40px';
-                contenedorTemporal.style.boxSizing = 'border-box';
-                
-                contenedorTemporal.innerHTML = plantillaOriginal.innerHTML;
-                document.body.appendChild(contenedorTemporal);
+                // 6. Generar el PDF nativo con jsPDF puro (100% inmune a oklch de Tailwind)
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait' });
 
-                const opcionesPdf = {
-                    margin: 10,
-                    filename: `Contrato_${nombre.replace(/\s+/g, '_')}.pdf`,
-                    image: { type: 'jpeg', quality: 0.98 },
-                    html2canvas: {
-                        scale: 2,
-                        useCORS: true,
-                        letterRendering: true
-                    },
-                    jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
-                };
+                const margenIzq = 18;
+                const anchoTexto = 180;
+                let y = 20;
 
-                const pdfDataUri = await html2pdf().set(opcionesPdf).from(contenedorTemporal).outputPdf('datauristring');
-                const pdfBase64Limpio = pdfDataUri.split(',')[1];
+                function agregarParrafo(texto, negritaInicio = "", espacioExtra = 4) {
+                    doc.setFont("times", "normal");
+                    doc.setFontSize(10);
+                    const textoCompleto = negritaInicio ? `${negritaInicio} ${texto}` : texto;
+                    const lineas = doc.splitTextToSize(textoCompleto, anchoTexto);
+                    
+                    if (y + (lineas.length * 4.5) > 260) {
+                        doc.addPage();
+                        y = 20;
+                    }
+                    doc.text(lineas, margenIzq, y, { align: "justify", maxWidth: anchoTexto });
+                    y += (lineas.length * 4.5) + espacioExtra;
+                }
 
-                document.body.removeChild(contenedorTemporal);
+                // Título
+                doc.setFont("times", "bold");
+                doc.setFontSize(13);
+                doc.text("CONTRATO DE COMPRA PROGRAMADA", 108, y, { align: "center" });
+                y += 3;
+                doc.setLineWidth(0.4);
+                doc.line(margenIzq, y, margenIzq + anchoTexto, y);
+                y += 7;
 
+                // Cláusulas del contrato
+                agregarParrafo(`Entre los ciudadanos: FREDDALY NOEMI BETSABE AGUILAR LOPEZ titular de la Cédula de Identidad V- 29.660.089, mayor de edad, de nacionalidad venezolana, domiciliado En Urb. Las Riberas, Carretera Nacional San Juan La Villa, Calle Paragüitas No.57, Municipio Zamora, Estado Aragua, Venezuela, civilmente hábil, quien en lo sucesivo y a los efectos de este contrato se denominará EL ACREEDOR, por una parte, y por la otra ${nombre}, titular de la Cédula de Identidad ${cedula}, mayor de edad, de nacionalidad venezolana, domiciliado(a) en: ${direccion}, civilmente hábil, quien a los mismos efectos del presente contrato se denominará EL(LA) DEUDOR(A), deciden celebrar el presente contrato de COMPRA PROGRAMADA, que se regirá bajo las siguientes cláusulas:`);
+
+                agregarParrafo(`EL ACREEDOR ofrece en venta un Equipo de Telefonía Móvil Celular Marca/Modelo: ${nombreModelo}; de segunda mano totalmente funcional y operativo, en excelentes condiciones de apariencia a EL(LA) DEUDOR(A) bajo la figura de COMPRA PROGRAMADA.`, "CLAUSULA PRIMERA: Objeto del Contrato:");
+                agregarParrafo(`EL(LA) DEUDOR(A) pagará de manera ${frecuencia} y consecutiva, durante un período de ${cantCuotas} cuotas cada una de US$${valorCuota}; hasta completar un total de US$${precioTotal}, sin menoscabo de lo establecido en el ORDINAL B de la CLAUSULA DECIMA del presente contrato.`, "CLAUSULA SEGUNDA: Términos de Pago:");
+                agregarParrafo(`EL ACREEDOR realizará las adjudicaciones de fecha de entrega a su total discreción dentro del período estipulado de pago de las cuotas consecutivas.`, "CLÁUSULA TERCERA: De la Adjudicación:");
+                agregarParrafo(`En la fecha designada en la cláusula anterior, se hará entrega del equipo descrito en la Cláusula Primera a EL(LA) DEUDOR(A), el cual recibirá bajo la figura de venta bajo reserva de dominio, imputándose las cuotas pagadas como saldo inicial, y fijándose las cuotas restantes como saldo pendiente bajo las condiciones arriba descritas. EL(LA) DEUDOR(A) podrá seleccionar el color de su preferencia de los que se encuentren disponibles al momento de la entrega.`, "CLÁUSULA CUARTA: De la Entrega:");
+                agregarParrafo(`Ambas partes convienen que el incumplimiento de cualquiera de los pagos por parte de EL(LA) DEUDOR(A), faculta a EL ACREEDOR a considerar resuelto el contrato de pleno derecho e, igualmente, se autoriza a EL ACREEDOR a (en caso que se haya materializado la entrega) recuperar la posesión del objeto de este contrato, sin aviso, notificaciones o trámites de ninguna naturaleza. En este caso, las cuotas pagadas por parte de EL(LA) DEUDOR(A), dada la naturaleza propia del bien vendido, quedarán a favor de EL ACREEDOR, como indemnización y/o compensación por el uso y disfrute del mismo.`, "CLÁUSULA QUINTA:");
+                agregarParrafo(`Los pagos de las cuotas se realizarán en efectivo en divisas de los EEUU de Norteamérica en las fechas previstas en la CLAUSULA SEGUNDA del presente contrato. EL ACREEDOR emitirá un recibo a los efectos indicando: Nombre y Número de Cédula de EL(LA) DEUDOR(A), fecha, número de cuota y monto en números y en letras, y lo firmará como constancia de haberlo recibido a su entera satisfacción.`, "CLÁUSULA SEXTA: Forma De Pago:");
+                agregarParrafo(`Al recibir el pago de la última cuota, EL ACREEDOR queda obligado a entregar factura o nota de entrega a beneficio de EL(LA) DEUDOR(A) sin que medie solicitud del interesado.`, "CLÁUSULA SÉPTIMA:");
+                agregarParrafo(`El ACREEDOR hará entrega de un Equipo Usado con una garantía de 85 días continuos a partir de la fecha de su entrega. En caso de reclamos, EL(LA) DEUDOR(A) consignará el equipo a EL ACREEDOR con descripción por escrito.`, "CLÁUSULA OCTAVA: Garantía:");
+                agregarParrafo(`En caso que EL(LA) DEUDOR(A) hubiese recibido el bien y el mismo sufriese daños o pérdida por causas de fuerza mayor o caso fortuito (robo, hurto, siniestros, etc.), el mismo se obliga a seguir pagando los montos adeudados hasta la culminación de los compromisos adquiridos.`, "CLÁUSULA NOVENA:");
+                agregarParrafo(`En caso de variaciones en las listas de precios oficiales por parte de distribuidores, implicará un ajuste en el valor final que deberá pagar EL(LA) DEUDOR(A) prorrateado en las cuotas pendientes.`, "CLAUSULA DECIMA: Fuerza Mayor:");
+                agregarParrafo(`Domicilio en Villa de Cura, Estado Aragua. Notificaciones electrónicas. EL(LA) DEUDOR(A): WhatsApp ${telefono} / Correo: ${email || 'N/D'}. EL ACREEDOR: WhatsApp 58-424-3752291 / Correo: lopeznoemi1219@gmail.com.`, "CLAUSULA DECIMOPRIMERA: Notificaciones:");
+                agregarParrafo(`Se elige como fecha de inicio de pago de las cuotas el ${fechaInicio}.`, "CLAUSULA DECIMOSEGUNDA:", 5);
+                agregarParrafo(`Se emiten dos ejemplares de un mismo tenor. Firman Conformes:`, "", 12);
+
+                if (y + 22 > 265) {
+                    doc.addPage();
+                    y = 30;
+                }
+                doc.setFont("times", "bold");
+                doc.setFontSize(9.5);
+                doc.line(22, y, 92, y);
+                doc.line(122, y, 192, y);
+                y += 5;
+                doc.text("EL ACREEDOR", 57, y, { align: "center" });
+                doc.text("EL(LA) DEUDOR(A)", 157, y, { align: "center" });
+                y += 4;
+                doc.setFont("times", "normal");
+                doc.setFontSize(9);
+                doc.text("FREDDALY NOEMI BETSABE AGUILAR LOPEZ", 57, y, { align: "center" });
+                doc.text(`${nombre} (${cedula})`, 157, y, { align: "center" });
+
+                const pdfBase64Limpio = doc.output('datauristring').split(',')[1];
+
+                // 7. Enviar PDF por WhatsApp vía Evolution API
                 const resPdf = await fetch(proxyUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
