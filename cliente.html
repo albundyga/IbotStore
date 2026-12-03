@@ -215,24 +215,30 @@
                 return;
             }
 
-            const venta = ventas.find(v => v.estado === 'activa' || !v.estado) || ventas[ventas.length - 1];
+            // Buscar cuotas en TODAS las ventas del cliente por si existe alguna venta duplicada sin cuotas
+            const ventaIds = ventas.map(v => v.id);
+            const { data: todasLasCuotas, error: errCcuo } = await supabaseClient
+                .from('cuotas')
+                .select('*')
+                .in('venta_id', ventaIds)
+                .order('numero_cuota', { ascending: true });
+
+            if (errCcuo) {
+                alert('Error al cargar las cuotas: ' + errCcuo.message);
+                return;
+            }
+
+            // Elegir la venta que efectivamente tenga cuotas asociadas (o la activa)
+            const ventaConCuotas = (todasLasCuotas && todasLasCuotas.length > 0)
+                ? ventas.find(v => v.id === todasLasCuotas[0].venta_id)
+                : null;
+
+            const venta = ventaConCuotas || ventas.find(v => v.estado === 'activa') || ventas[ventas.length - 1];
             const cliente = clientes.find(c => c.id === venta.cliente_id) || clientes[0];
 
             clienteActual = cliente;
             ventaActual = venta;
-
-            const { data: cuotas, error: errCcuo } = await supabaseClient
-                .from('cuotas')
-                .select('*')
-                .eq('venta_id', venta.id)
-                .order('numero_cuota', { ascending: true });
-
-            if (errCcuo) {
-                alert('Error al cargar las cuotas.');
-                return;
-            }
-
-            cuotasCliente = cuotas || [];
+            cuotasCliente = (todasLasCuotas || []).filter(c => c.venta_id === venta.id);
 
             document.getElementById('vista-login').classList.add('hidden');
             document.getElementById('vista-portal').classList.remove('hidden');
