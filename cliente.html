@@ -308,6 +308,23 @@
 
             pendientes.forEach(c => {
                 const opt = document.createElement('option');
+                // Aseguramos que el value sea exactamente el ID (UUID) de la cuota
+                opt.value = String(c.id).trim();
+                opt.dataset.monto = c.monto_esperado;
+                opt.textContent = `Cuota #${c.numero_cuota} - $${c.monto_esperado} (Vence: ${c.fecha_vencimiento})`;
+                select.appendChild(opt);
+            });
+
+            // Forzar la selección del primer elemento y actualizar el monto
+            select.selectedIndex = 0;
+            document.getElementById('pago_monto').value = pendientes[0].monto_esperado;
+            document.getElementById('pago_metodo').value = 'Binance';
+            cambiarMetodoPagoUI();
+            document.getElementById('modal-reportar').classList.remove('hidden');
+        }
+
+            pendientes.forEach(c => {
+                const opt = document.createElement('option');
                 opt.value = c.id;
                 opt.dataset.monto = c.monto_esperado;
                 opt.textContent = `Cuota #${c.numero_cuota} - $${c.monto_esperado} (Vence: ${c.fecha_vencimiento})`;
