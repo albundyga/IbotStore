@@ -1497,8 +1497,16 @@
                 let fotoUrl = '';
                 if (inputFile.files && inputFile.files[0]) {
                     const archivo = inputFile.files[0];
-                    const nombreArchivo = `${Date.now()}_${archivo.name.replace(/\s+/g, '_')}`;
-                    const { error: uploadError } = await supabaseClient.storage.from('cedulas').upload(nombreArchivo, archivo);
+                    
+                    // Limpiar la cédula para usarla como nombre de archivo exacto
+                    const cedulaLimpia = String(cedula).replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+                    const extension = archivo.name.split('.').pop() || 'jpg';
+                    const nombreArchivo = `${cedulaLimpia}.${extension}`;
+
+                    const { error: uploadError } = await supabaseClient.storage
+                        .from('cedulas')
+                        .upload(nombreArchivo, archivo, { upsert: true });
+
                     if (uploadError) {
                         alert('Error al subir la foto de la cédula: ' + uploadError.message);
                         return;
