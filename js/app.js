@@ -326,42 +326,4 @@ export async function cargarVersionGit() {
         if (verEl) verEl.innerText = 'v1.0';
     }
 }
-```[cite: 2]
 
----
-
-### ¿Cómo queda finalmente tu archivo `index.html` ordenado?
-
-Con todos tus módulos creados (`supabaseClient.js`, `whatsapp.js`, `pagos.js`, `clientes.js` y `app.js`), tu `index.html` solo necesita incluir este bloque limpio de inicialización:
-
-```html
-<script type="module">
-    import { verificarEstadoWhatsApp, enviarMensajeWhatsAppAPI } from './js/whatsapp.js';
-    import { abrirModalAprobaciones, cerrarModalAprobaciones, aprobarPagoManual, rechazarPagoManual } from './js/pagos.js';
-    import { abrirModalBuscador, cerrarModalBuscador, buscarClienteFiltro, eliminarClienteCompleto } from './js/clientes.js';
-    import { cambiarVista, calcularCuota, seleccionarProducto, guardarVenta, cargarCuotasPendientes, marcarPagada, cargarVersionGit } from './js/app.js';
-
-    // Exponer funciones al objeto global para los botones "onclick" del HTML
-    window.cambiarVista = cambiarVista;
-    window.calcularCuota = calcularCuota;
-    window.seleccionarProducto = seleccionarProducto;
-    window.guardarVenta = guardarVenta;
-    window.marcarPagada = marcarPagada;
-    window.abrirModalAprobaciones = abrirModalAprobaciones;
-    window.cerrarModalAprobaciones = cerrarModalAprobaciones;
-    window.aprobarPagoManual = aprobarPagoManual;
-    window.rechazarPagoManual = rechazarPagoManual;
-    window.abrirModalBuscador = abrirModalBuscador;
-    window.cerrarModalBuscador = cerrarModalBuscador;
-    window.buscarClienteFiltro = buscarClienteFiltro;
-    window.eliminarClienteCompleto = eliminarClienteCompleto;
-    window.verificarEstadoWhatsApp = verificarEstadoWhatsApp;
-    window.enviarMensajeWhatsAppAPI = enviarMensajeWhatsAppAPI;
-
-    window.onload = () => {
-        cargarCuotasPendientes();
-        cargarVersionGit();
-        verificarEstadoWhatsApp();
-        lucide.createIcons();
-    };
-</script>

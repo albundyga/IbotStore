@@ -1,152 +1,4 @@
 import { supabaseClient } from './supabaseClient.js';
-import { actualizarContadorAprobaciones } from './pagos.js';
-
-export function abrirModalBuscador() {
-    document.getElementById('modal-buscador').classList.remove('hidden');
-    document.getElementById('input-buscar-cliente').value = '';
-    document.getElementById('resultados-busqueda-cliente').innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Escribe un nombre para buscar...</p>';
-    setTimeout(() => document.getElementById('input-buscar-cliente').focus(), 100);
-}
-
-export function cerrarModalBuscador() {
-    document.getElementById('modal-buscador').classList.add('hidden');
-}
-
-export async function buscarClienteFiltro() {
-    const query = document.getElementById('input-buscar-cliente').value.trim();
-    const contenedor = document.getElementById('resultados-busqueda-cliente');
-
-    if (query.length < 2) {
-        contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Escribe al menos 2 letras...</p>';
-        return;
-    }
-
-    contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Buscando...</p>';
-
-    const { data, error } = await supabaseClient
-        .from('clientes')
-        .select(`
-            id, nombre_completo, cedula, telefono_whatsapp, direccion, foto_cedula,
-            ventas (
-                grupo, numero_orden_entrega, estado, contrato_pdf,
-                productos ( modelo ),
-                cuotas ( id, numero_cuota, monto_esperado, fecha_vencimiento, pagada )
-            )
-        `)
-        .ilike('nombre_completo', `%${query}%`)
-        .limit(10);
-
-    if (error) {
-        contenedor.innerHTML = `<p class="text-center text-xs text-red-400 py-4">Error: ${error.message}</p>`;
-        return;
-    }
-
-    if (!data || data.length === 0) {
-        contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">No se encontraron clientes.</p>';
-        return;
-    }
-
-    contenedor.innerHTML = '';
-    data.forEach(cliente => {
-        const card = document.createElement('div');
-        card.className = "bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2";
-        
-        const telCodificado = encodeURIComponent(cliente.telefono_whatsapp);
-        const contratosUrls = (cliente.ventas || []).map(v => v.contrato_pdf).filter(Boolean).join(',');
-
-        let htmlVentas = '';
-        if (cliente.ventas && cliente.ventas.length > 0) {
-            cliente.ventas.forEach(v => {
-                const prodModelo = v.productos ? v.productos.modelo : 'N/D';
-                const cuotasPendientes = v.cuotas ? v.cuotas.filter(c => !c.pagada).length : 0;
-                const linkContrato = v.contrato_pdf
-                    ? `<a href="${v.contrato_pdf}" target="_blank" class="text-emerald-400 hover:underline text-[10px] block mt-0.5">📄 Ver Contrato PDF guardado</a>`
-                    : '';
-
-                htmlVentas += `
-                    <div class="bg-slate-800/80 p-2 rounded-lg border border-slate-700/50 mt-1.5 text-[11px]">
-                        <div class="flex justify-between font-semibold text-emerald-400">
-                            <span>${v.grupo} (Orden #${v.numero_orden_entrega})</span>
-                            <span>Cuotas pendientes: ${cuotasPendientes}</span>
-                        </div>
-                        <p class="text-slate-300">Producto: ${prodModelo}</p>
-                        <a href="https://albundyga.github.io/IbotStore/cliente.html?tel=${telCodificado}" target="_blank" class="text-sky-400 hover:underline text-[10px] block mt-1">
-                            🔗 Ver portal del cliente
-                        </a>
-                        ${linkContrato}
-                    </div>
-                `;
-            });
-        } else {
-            htmlVentas = '<p class="text-[11px] text-slate-400 italic mt-1">Sin ventas registradas.</p>';
-        }
-
-        card.innerHTML = `
-            <div class="flex justify-between items-start">
-                <div>
-                    <h4 class="font-bold text-white text-xs">${cliente.nombre_completo}</h4>
-                    <p class="text-[10px] text-slate-400">Cédula: ${cliente.cedula || 'N/D'} | Tel: ${cliente.telefono_whatsapp}</p>
-                </div>
-                <div class="flex gap-1.5">
-                    <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent('Hola ' + cliente.nombre_completo + ', nos comunicamos de IbotStore.')}" target="_blank" class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1">
-                        💬 Chat
-                    </a>
-                    <button onclick="eliminarClienteCompleto('${cliente.id}', '${cliente.foto_cedula || ''}', '${contratosUrls}')" class="bg-rose-950 text-rose-400 border border-rose-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-rose-900 transition" title="Eliminar cliente y datos">
-                        🗑️
-                    </button>
-                </div>
-            </div>
-            <div class="mt-1">
-                <span class="text-[10px] text-slate-400 block">Dir: ${cliente.direccion || 'N/D'}</span>
-                ${htmlVentas}
-            </div>
-        `;
-        contenedor.appendChild(card);
-    });
-}
-
-export async function eliminarClienteCompleto(clienteId, fotoUrl, contratosUrls = '') {
-    if (!confirm('¿Estás seguro de eliminar este cliente y todos sus datos asociados (ventas, cuotas, fotos y contratos)?')) return;
-
-    try {
-        if (fotoUrl) {
-            const partesUrl = fotoUrl.split('/');
-            const nombreArchivo = partesUrl[partesUrl.length - 1];
-            await supabaseClient.storage.from('cedulas').remove([nombreArchivo]);
-        }
-
-        if (contratosUrls) {
-            const listaContratos = contratosUrls.split(',').filter(Boolean);
-            const archivosContratos = listaContratos.map(url => url.split('/').pop());
-            if (archivosContratos.length > 0) {
-                await supabaseClient.storage.from('contratos').remove(archivosContratos);
-            }
-        }
-
-        const { error } = await supabaseClient
-            .from('clientes')
-            .delete()
-            .eq('id', clienteId);
-
-        if (error) throw error;
-
-        alert('Cliente y datos asociados eliminados correctamente.');
-        buscarClienteFiltro();
-        actualizarContadorAprobaciones();
-
-    } catch (err) {
-        alert('Error al eliminar el cliente: ' + err.message);
-    }
-}
-```[cite: 2]
-
----
-
-### 2. Archivo: `js/app.js`
-Este módulo concentra la lógica principal: vistas de la app, cálculo de cuotas, catálogos de productos y grupos, registro de ventas con el renombrado de cédula y listado de cobros pendientes[cite: 2].
-
-```javascript
-import { supabaseClient } from './supabaseClient.js';
 import { enviarMensajeWhatsAppAPI } from './whatsapp.js';
 import { actualizarContadorAprobaciones } from './pagos.js';
 
@@ -175,6 +27,7 @@ export function calcularCuota() {
 
 export async function cargarProductosEnSelect() {
     const select = document.getElementById('producto_select');
+    if (!select) return;
     select.innerHTML = '<option value="">Seleccione un producto...</option>';
     const { data } = await supabaseClient.from('productos').select('id, modelo, precio_referencia').order('modelo');
     catalogoProductos = data || [];
@@ -188,6 +41,7 @@ export async function cargarProductosEnSelect() {
 
 export async function cargarGruposEnSelect() {
     const select = document.getElementById('grupo_select');
+    if (!select) return;
     select.innerHTML = '<option value="">Seleccione grupo activo...</option>';
     const { data } = await supabaseClient.from('grupos').select('nombre_grupo, activo').eq('activo', true).order('nombre_grupo');
     if (data && data.length > 0) {
@@ -352,6 +206,7 @@ export async function guardarVenta(e) {
 
 export async function cargarCuotasPendientes() {
     const contenedor = document.getElementById('lista-cuotas');
+    if (!contenedor) return;
     contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Buscando cobros...</p>';
 
     const { data, error } = await supabaseClient
@@ -373,7 +228,9 @@ export async function cargarCuotasPendientes() {
         return;
     }
 
-    document.getElementById('contador-pendientes').innerText = `${data.length} pendientes`;
+    const contador = document.getElementById('contador-pendientes');
+    if (contador) contador.innerText = `${data.length} pendientes`;
+
     if (data.length === 0) {
         contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-8">¡Excelente! No hay cuotas pendientes.</p>';
         return;
@@ -381,9 +238,9 @@ export async function cargarCuotasPendientes() {
 
     contenedor.innerHTML = '';
     data.forEach(cuota => {
-        const venta = cuota.ventas;
-        const cliente = venta.clientes;
-        const producto = venta.productos;
+        const venta = cuota.ventas || {};
+        const cliente = venta.clientes || {};
+        const producto = venta.productos || {};
         const nombreGrupo = venta.grupo || 'General';
         const enRevision = cuota.estado_verificacion === 'en_revision';
 
@@ -406,7 +263,7 @@ export async function cargarCuotasPendientes() {
                         ${enRevision ? `<span class="text-[9px] bg-amber-950 text-amber-300 border border-amber-700 px-1.5 py-0.2 rounded font-bold">En Revisión</span>` : ''}
                     </div>
                     <h3 class="font-bold text-base text-white mt-0.5">${cliente.nombre_completo}</h3>
-                    <p class="text-xs text-slate-400">Cédula: ${cliente.cedula || 'N/D'} | Prod: ${producto ? producto.modelo : 'N/D'}</p>
+                    <p class="text-xs text-slate-400">Cédula: ${cliente.cedula || 'N/D'} | Prod: ${producto.modelo || 'N/D'}</p>
                 </div>
                 <div class="text-right">
                     <span class="text-base font-bold text-white">$${cuota.monto_esperado}</span>
@@ -460,11 +317,11 @@ export async function cargarVersionGit() {
                 const data = await respuesta.json();
                 if (Array.isArray(data)) totalCommits = data.length;
             }
-            document.getElementById('version-app').innerText = `v1.${totalCommits}`;
-        } else {
-            document.getElementById('version-app').innerText = 'v1.x';
+            const verEl = document.getElementById('version-app');
+            if (verEl) verEl.innerText = `v1.${totalCommits}`;
         }
     } catch (e) {
-        document.getElementById('version-app').innerText = 'v1.0';
+        const verEl = document.getElementById('version-app');
+        if (verEl) verEl.innerText = 'v1.0';
     }
 }
