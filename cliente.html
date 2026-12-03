@@ -36,7 +36,7 @@
                     <label class="block text-xs font-medium text-slate-300 mb-1">Teléfono (con código de país)</label>
                     <input type="text" id="input_telefono" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. 584141234567">
                 </div>
-                <button onclick="buscarClientePorTelefono()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-sm">
+                <button onclick="buscarClientePorTelefono()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-sm cursor-pointer">
                     <i data-lucide="search" class="w-4 h-4"></i> Consultar Mis Cuotas
                 </button>
             </div>
@@ -74,7 +74,7 @@
             </div>
 
             <!-- Botón para reportar pago -->
-            <button onclick="abrirModalReportarPago()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 shadow-lg">
+            <button onclick="abrirModalReportarPago()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 shadow-lg cursor-pointer">
                 <i data-lucide="credit-card" class="w-4 h-4"></i> Reportar / Verificar Pago
             </button>
 
@@ -96,7 +96,7 @@
                 <h3 class="font-bold text-base text-white flex items-center gap-2">
                     <i data-lucide="check-circle" class="text-emerald-400"></i> Reportar Pago de Cuota
                 </h3>
-                <button onclick="cerrarModalReportarPago()" class="text-slate-400 hover:text-white">
+                <button onclick="cerrarModalReportarPago()" class="text-slate-400 hover:text-white cursor-pointer">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
@@ -151,7 +151,7 @@
                     <input type="number" step="0.01" id="pago_monto" required readonly class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-emerald-400 font-bold text-sm focus:outline-none">
                 </div>
 
-                <button type="submit" id="btn-submit-pago" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg transition text-sm flex items-center justify-center gap-2">
+                <button type="submit" id="btn-submit-pago" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg transition text-sm flex items-center justify-center gap-2 cursor-pointer">
                     <i data-lucide="zap" class="w-4 h-4"></i> Verificar Pago en Binance
                 </button>
             </form>
@@ -190,7 +190,6 @@
             const telDigitos = telefonoOriginal.replace(/\D/g, '');
             const busquedaParcial = telDigitos.slice(-10);
 
-            // Buscar todos los registros de clientes que coincidan (por si hay registros antiguos sin venta)
             const { data: clientes, error: errCli } = await supabaseClient
                 .from('clientes')
                 .select('*')
@@ -203,7 +202,6 @@
 
             const clienteIds = clientes.map(c => c.id);
 
-            // Buscar las ventas asociadas a cualquiera de esos IDs sin depender de created_at
             const { data: ventas, error: errVen } = await supabaseClient
                 .from('ventas')
                 .select(`
@@ -213,12 +211,10 @@
                 .in('cliente_id', clienteIds);
 
             if (errVen || !ventas || ventas.length === 0) {
-                console.error('Detalle error ventas:', errVen);
                 alert('El cliente existe pero no tiene ninguna venta o crédito registrado.');
                 return;
             }
 
-            // Tomar la venta activa (o la más reciente en la lista)
             const venta = ventas.find(v => v.estado === 'activa') || ventas[ventas.length - 1];
             const cliente = clientes.find(c => c.id === venta.cliente_id) || clientes[0];
 
@@ -300,42 +296,26 @@
             const select = document.getElementById('select_cuota_pagar');
             select.innerHTML = '';
             
-            const pendientes = cuotasCliente.filter(c => !c.pagada && c.estado_verificacion !== 'en_revision');
-            if (pendientes.length === 0) {
+            const listaPendientes = cuotasCliente.filter(c => !c.pagada && c.estado_verificacion !== 'en_revision');
+            if (listaPendientes.length === 0) {
                 alert('No tienes cuotas pendientes disponibles para reportar (o ya están en revisión).');
                 return;
             }
 
-            pendientes.forEach(c => {
+            listaPendientes.forEach(c => {
                 const opt = document.createElement('option');
-                // Aseguramos que el value sea exactamente el ID (UUID) de la cuota
                 opt.value = String(c.id).trim();
                 opt.dataset.monto = c.monto_esperado;
                 opt.textContent = `Cuota #${c.numero_cuota} - $${c.monto_esperado} (Vence: ${c.fecha_vencimiento})`;
                 select.appendChild(opt);
             });
 
-            // Forzar la selección del primer elemento y actualizar el monto
             select.selectedIndex = 0;
-            document.getElementById('pago_monto').value = pendientes[0].monto_esperado;
+            document.getElementById('pago_monto').value = listaPendientes[0].monto_esperado;
             document.getElementById('pago_metodo').value = 'Binance';
             cambiarMetodoPagoUI();
             document.getElementById('modal-reportar').classList.remove('hidden');
         }
-
-            pendientes.forEach(c => {
-                const opt = document.createElement('option');
-                opt.value = c.id;
-                opt.dataset.monto = c.monto_esperado;
-                opt.textContent = `Cuota #${c.numero_cuota} - $${c.monto_esperado} (Vence: ${c.fecha_vencimiento})`;
-                select.appendChild(opt);
-            });
-
-            document.getElementById('pago_monto').value = pendientes[0].monto_esperado;
-            document.getElementById('pago_metodo').value = 'Binance';
-            cambiarMetodoPagoUI();
-            document.getElementById('modal-reportar').classList.remove('hidden');
-        
 
         function actualizarMontoSegunCuota() {
             const select = document.getElementById('select_cuota_pagar');
