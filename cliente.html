@@ -123,7 +123,7 @@
                     <p class="font-bold text-amber-400 flex items-center gap-1">
                         <i data-lucide="zap" class="w-3.5 h-3.5"></i> Acreditación Instantánea con Binance
                     </p>
-                    <p>Ingresa el <strong>Order ID</strong> (Binance Pay) o el <strong>TxID / Hash</strong> de tu transferencia en USDT. El sistema lo verificará en tiempo real.</p>
+                    <p>Ingresa el <strong>Order ID</strong> de Binance Pay (ej. 469025416396423168) o el <strong>TxID / Hash</strong> de tu transferencia en USDT. El sistema lo verificará en tiempo real.</p>
                 </div>
 
                 <!-- Campo Banco (solo visible si es Pago Móvil o Transferencia) -->
@@ -143,7 +143,7 @@
 
                 <div>
                     <label id="lbl-referencia" class="block text-xs font-medium text-slate-300 mb-1">Order ID / TxID de Binance</label>
-                    <input type="text" id="pago_referencia" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500 font-mono" placeholder="Ej. 284910384729104">
+                    <input type="text" id="pago_referencia" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500 font-mono" placeholder="Ej. 469025416396423168">
                 </div>
 
                 <div>
@@ -215,7 +215,6 @@
                 return;
             }
 
-            // Seleccionar la venta activa o la última registrada
             const venta = ventas.find(v => v.estado === 'activa' || !v.estado) || ventas[ventas.length - 1];
             const cliente = clientes.find(c => c.id === venta.cliente_id) || clientes[0];
 
@@ -337,13 +336,13 @@
             if (metodo === 'Binance') {
                 campoBanco.classList.add('hidden');
                 lblRef.innerText = 'Order ID / TxID de Binance';
-                inputRef.placeholder = 'Ej. 284910384729104';
+                inputRef.placeholder = 'Ej. 469025416396423168';
                 banner.className = 'bg-amber-950/40 border border-amber-700/50 p-2.5 rounded-xl text-[11px] text-amber-200 space-y-1';
                 banner.innerHTML = `
                     <p class="font-bold text-amber-400 flex items-center gap-1">
                         <i data-lucide="zap" class="w-3.5 h-3.5"></i> Acreditación Instantánea con Binance
                     </p>
-                    <p>Ingresa el <strong>Order ID</strong> (Binance Pay) o el <strong>TxID / Hash</strong> de tu envío en USDT. El sistema lo verificará automáticamente en tiempo real.</p>
+                    <p>Ingresa el <strong>Order ID</strong> de Binance Pay o el <strong>TxID / Hash</strong> de tu envío en USDT. El sistema lo verificará automáticamente en tiempo real.</p>
                 `;
                 btnSubmit.innerHTML = `<i data-lucide="zap" class="w-4 h-4"></i> Verificar Pago en Binance`;
             } else {
