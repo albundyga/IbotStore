@@ -977,230 +977,222 @@
         }
 
         async function guardarVenta(e) {
-    e.preventDefault();
-    
-    const btnSubmit = e.target.querySelector('button[type="submit"]');
-    const textoOriginalBtn = btnSubmit.innerHTML;
-    btnSubmit.disabled = true;
-    btnSubmit.innerHTML = 'Guardando y enviando contrato por WhatsApp...';
+            e.preventDefault();
+            
+            const btnSubmit = e.target.querySelector('button[type="submit"]');
+            const textoOriginalBtn = btnSubmit.innerHTML;
+            btnSubmit.disabled = true;
+            btnSubmit.innerHTML = 'Guardando y enviando contrato por WhatsApp...';
 
-    const grupoSeleccionado = document.getElementById('grupo_select').value;
-    const n_orden = document.getElementById('n_orden').value;
-    const nombre = document.getElementById('cliente_nombre').value.trim();
-    const cedula = document.getElementById('cliente_cedula').value.trim();
-    const telefono = document.getElementById('cliente_tel').value.trim();
-    const direccion = document.getElementById('cliente_direccion').value.trim();
-    const email = document.getElementById('cliente_email').value.trim();
-    
-    const inputFile = document.getElementById('cliente_foto_file');
-    const productoId = document.getElementById('producto_select').value;
-    const precioTotal = parseFloat(document.getElementById('precio_total').value);
-    const cantCuotas = parseInt(document.getElementById('cant_cuotas').value);
-    const valorCuota = parseFloat(document.getElementById('valor_cuota').value);
-    const frecuencia = document.getElementById('frecuencia').value;
-    const fechaInicio = document.getElementById('fecha_inicio').value;
+            const grupoSeleccionado = document.getElementById('grupo_select').value;
+            const n_orden = document.getElementById('n_orden').value;
+            const nombre = document.getElementById('cliente_nombre').value.trim();
+            const cedula = document.getElementById('cliente_cedula').value.trim();
+            const telefono = document.getElementById('cliente_tel').value.trim();
+            const direccion = document.getElementById('cliente_direccion').value.trim();
+            const email = document.getElementById('cliente_email').value.trim();
+            
+            const inputFile = document.getElementById('cliente_foto_file');
+            const productoId = document.getElementById('producto_select').value;
+            const precioTotal = parseFloat(document.getElementById('precio_total').value);
+            const cantCuotas = parseInt(document.getElementById('cant_cuotas').value);
+            const valorCuota = parseFloat(document.getElementById('valor_cuota').value);
+            const frecuencia = document.getElementById('frecuencia').value;
+            const fechaInicio = document.getElementById('fecha_inicio').value;
 
-    if (!grupoSeleccionado) {
-        alert('Debe seleccionar un grupo activo.');
-        btnSubmit.disabled = false;
-        btnSubmit.innerHTML = textoOriginalBtn;
-        return;
-    }
-
-    try {
-        const { data: ventasActuales } = await supabaseClient.from('ventas').select('id').eq('grupo', grupoSeleccionado);
-        const totalInscritos = ventasActuales ? ventasActuales.length : 0;
-
-        if (totalInscritos >= 10) {
-            alert('Este grupo ya alcanzó su cupo máximo de 10 personas y ha sido cerrado.');
-            cargarGruposEnSelect();
-            return;
-        }
-
-        let fotoUrl = '';
-        if (inputFile.files && inputFile.files[0]) {
-            const archivo = inputFile.files[0];
-            const nombreArchivo = `${Date.now()}_${archivo.name.replace(/\s+/g, '_')}`;
-            const { error: uploadError } = await supabaseClient.storage.from('cedulas').upload(nombreArchivo, archivo);
-            if (uploadError) {
-                alert('Error al subir la foto de la cédula: ' + uploadError.message);
+            if (!grupoSeleccionado) {
+                alert('Debe seleccionar un grupo activo.');
+                btnSubmit.disabled = false;
+                btnSubmit.innerHTML = textoOriginalBtn;
                 return;
             }
-            const { data: publicURL } = supabaseClient.storage.from('cedulas').getPublicUrl(nombreArchivo);
-            fotoUrl = publicURL.publicUrl;
-        }
 
-        // 1. Insertar Cliente
-        const { data: clienteData, error: errCliente } = await supabaseClient
-            .from('clientes')
-            .insert([{ 
-                nombre_completo: nombre, 
-                cedula: cedula,
-                telefono_whatsapp: telefono,
-                direccion: direccion,
-                email: email,
-                foto_cedula: fotoUrl
-            }])
-            .select()
-            .single();
-        if (errCliente) throw errCliente;
+            try {
+                const { data: ventasActuales } = await supabaseClient.from('ventas').select('id').eq('grupo', grupoSeleccionado);
+                const totalInscritos = ventasActuales ? ventasActuales.length : 0;
 
-        // 2. Insertar Venta
-        const { data: ventaData, error: errVenta } = await supabaseClient
-            .from('ventas')
-            .insert([{
-                grupo: grupoSeleccionado,
-                numero_orden_entrega: n_orden,
-                cliente_id: clienteData.id,
-                producto_id: productoId,
-                precio_acordado: precioTotal,
-                cantidad_cuotas: cantCuotas,
-                valor_cuota: valorCuota,
-                frecuencia: frecuencia,
-                fecha_inicio: fechaInicio,
-                estado: 'activa'
-            }])
-            .select()
-            .single();
-        if (errVenta) throw errVenta;
-
-        // 3. Generar cuotas automáticamente
-        let cuotasRows = [];
-        let fechaBase = new Date(fechaInicio + 'T00:00:00');
-        
-        for (let i = 1; i <= cantCuotas; i++) {
-            let fechaVenc = new Date(fechaBase);
-            if (frecuencia.toLowerCase().includes('quincenal')) {
-                fechaVenc.setDate(fechaBase.getDate() + (15 * (i - 1)));
-            } else if (frecuencia.toLowerCase().includes('mensual')) {
-                fechaVenc.setMonth(fechaBase.getMonth() + (i - 1));
-            } else {
-                fechaVenc.setDate(fechaBase.getDate() + (7 * (i - 1)));
-            }
-
-            cuotasRows.push({
-                venta_id: ventaData.id,
-                numero_cuota: i,
-                monto_esperado: valorCuota,
-                fecha_vencimiento: fechaVenc.toISOString().split('T')[0],
-                pagada: false
-            });
-        }
-
-        await supabaseClient.from('cuotas').insert(cuotasRows);
-
-        if (totalInscritos + 1 >= 10) {
-            await supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', grupoSeleccionado);
-        }
-
-        const prodObj = catalogoProductos.find(p => p.id == productoId);
-        const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
-
-        // 4. Llenar datos en la plantilla oculta para el PDF
-        document.getElementById('pdf-parrafo-intro').innerHTML = `Entre los ciudadanos: <strong>FREDDALY NOEMI BETSABE AGUILAR LOPEZ</strong> titular de la Cédula de Identidad <strong>V- 29.660.089</strong>, mayor de edad, de nacionalidad venezolana, domiciliado En Urb. Las Riberas, Carretera Nacional San Juan La Villa, Calle Paragüitas No.57, Municipio Zamora, Estado Aragua, Venezuela, civilmente hábil, quien en lo sucesivo y a los efectos de este contrato se denominará <strong>EL ACREEDOR</strong>, por una parte, y por la otra <strong>${nombre}</strong>, titular de la Cédula de Identidad <strong>${cedula}</strong>, mayor de edad, de nacionalidad venezolana, domiciliado(a) en: <strong>${direccion}</strong>, civilmente hábil, quien a los mismos efectos del presente contrato se denominará <strong>EL(LA) DEUDOR(A)</strong>, deciden celebrar el presente contrato de <strong>COMPRA PROGRAMADA</strong>, que se regirá bajo las siguientes cláusulas:`;
-        
-        document.getElementById('pdf-modelo').innerText = nombreModelo;
-        document.getElementById('pdf-frecuencia').innerText = frecuencia;
-        document.getElementById('pdf-cuotas').innerText = cantCuotas;
-        document.getElementById('pdf-valor-cuota').innerText = valorCuota;
-        document.getElementById('pdf-precio').innerText = precioTotal;
-        document.getElementById('pdf-tel').innerText = telefono;
-        document.getElementById('pdf-email').innerText = email || 'N/D';
-        document.getElementById('pdf-fecha').innerText = fechaInicio;
-        document.getElementById('pdf-firma-nombre').innerText = nombre;
-        document.getElementById('pdf-firma-cedula').innerText = cedula;
-
-        // 5. Mensaje de Bienvenida exacto
-        const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
-
-        const proxyUrl = 'https://nqjjnirfgnjrvrkswwqh.supabase.co/functions/v1/evolution-proxy';
-
-        // 6. Enviar Mensaje de Bienvenida por WhatsApp
-        await fetch(proxyUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                action: 'sendText',
-                number: telefono,
-                text: mensajeBienvenida
-            })
-        });
-
-        // 7. Generar el PDF en segundo plano desde #contrato-pdf-wrapper y enviarlo por WhatsApp
-        const plantilla = document.getElementById('contrato-pdf-wrapper');
-        plantilla.style.position = 'fixed';
-        plantilla.style.left = '0';
-        plantilla.style.top = '0';
-        plantilla.style.zIndex = '-1';
-        plantilla.style.background = '#ffffff';
-        plantilla.style.color = '#000000';
-        plantilla.style.width = '800px';
-        plantilla.style.padding = '30px';
-
-        const opcionesPdf = {
-            margin: 10,
-            filename: `Contrato_${nombre.replace(/\s+/g, '_')}.pdf`,
-            image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: {
-                scale: 2,
-                useCORS: true,
-                onclone: (clonedDoc) => {
-                    // Eliminar estilos globales de Tailwind v4 con oklch() en el clon para evitar el crash de html2canvas
-                    clonedDoc.querySelectorAll('style, link[rel="stylesheet"]').forEach(el => el.remove());
-                    
-                    const wrapper = clonedDoc.getElementById('contrato-pdf-wrapper');
-                    if (wrapper) {
-                        wrapper.style.position = 'static';
-                        wrapper.style.fontFamily = 'Arial, Helvetica, sans-serif';
-                        wrapper.style.fontSize = '12px';
-                        wrapper.style.lineHeight = '1.5';
-                        wrapper.style.color = '#000000';
-                        wrapper.style.backgroundColor = '#ffffff';
-                        wrapper.style.padding = '20px';
-                    }
+                if (totalInscritos >= 10) {
+                    alert('Este grupo ya alcanzó su cupo máximo de 10 personas y ha sido cerrado.');
+                    cargarGruposEnSelect();
+                    return;
                 }
-            },
-            jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
-        };
 
-        const pdfDataUri = await html2pdf().set(opcionesPdf).from(plantilla).outputPdf('datauristring');
-        const pdfBase64Limpio = pdfDataUri.split(',')[1];
+                let fotoUrl = '';
+                if (inputFile.files && inputFile.files[0]) {
+                    const archivo = inputFile.files[0];
+                    const nombreArchivo = `${Date.now()}_${archivo.name.replace(/\s+/g, '_')}`;
+                    const { error: uploadError } = await supabaseClient.storage.from('cedulas').upload(nombreArchivo, archivo);
+                    if (uploadError) {
+                        alert('Error al subir la foto de la cédula: ' + uploadError.message);
+                        return;
+                    }
+                    const { data: publicURL } = supabaseClient.storage.from('cedulas').getPublicUrl(nombreArchivo);
+                    fotoUrl = publicURL.publicUrl;
+                }
 
-        // Volver a ocultar la plantilla
-        plantilla.style.position = 'absolute';
-        plantilla.style.left = '-9999px';
-        plantilla.style.zIndex = 'auto';
+                // 1. Insertar Cliente
+                const { data: clienteData, error: errCliente } = await supabaseClient
+                    .from('clientes')
+                    .insert([{ 
+                        nombre_completo: nombre, 
+                        cedula: cedula,
+                        telefono_whatsapp: telefono,
+                        direccion: direccion,
+                        email: email,
+                        foto_cedula: fotoUrl
+                    }])
+                    .select()
+                    .single();
+                if (errCliente) throw errCliente;
 
-        const resPdf = await fetch(proxyUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                action: 'sendMedia',
-                number: telefono,
-                media: pdfBase64Limpio,
-                fileName: `Contrato_IbotStore_${nombre.replace(/\s+/g, '_')}.pdf`,
-                caption: `📄 Contrato Oficial de Compra Programada - ${nombre}`
-            })
-        });
+                // 2. Insertar Venta
+                const { data: ventaData, error: errVenta } = await supabaseClient
+                    .from('ventas')
+                    .insert([{
+                        grupo: grupoSeleccionado,
+                        numero_orden_entrega: n_orden,
+                        cliente_id: clienteData.id,
+                        producto_id: productoId,
+                        precio_acordado: precioTotal,
+                        cantidad_cuotas: cantCuotas,
+                        valor_cuota: valorCuota,
+                        frecuencia: frecuencia,
+                        fecha_inicio: fechaInicio,
+                        estado: 'activa'
+                    }])
+                    .select()
+                    .single();
+                if (errVenta) throw errVenta;
 
-        if (resPdf.ok) {
-            alert('✅ Venta guardada. Bienvenida y Contrato PDF enviados automáticamente por WhatsApp.');
-        } else {
-            alert('⚠️ Venta guardada y bienvenida enviada, pero hubo un problema enviando el PDF.');
+                // 3. Generar cuotas automáticamente
+                let cuotasRows = [];
+                let fechaBase = new Date(fechaInicio + 'T00:00:00');
+                
+                for (let i = 1; i <= cantCuotas; i++) {
+                    let fechaVenc = new Date(fechaBase);
+                    if (frecuencia.toLowerCase().includes('quincenal')) {
+                        fechaVenc.setDate(fechaBase.getDate() + (15 * (i - 1)));
+                    } else if (frecuencia.toLowerCase().includes('mensual')) {
+                        fechaVenc.setMonth(fechaBase.getMonth() + (i - 1));
+                    } else {
+                        fechaVenc.setDate(fechaBase.getDate() + (7 * (i - 1)));
+                    }
+
+                    cuotasRows.push({
+                        venta_id: ventaData.id,
+                        numero_cuota: i,
+                        monto_esperado: valorCuota,
+                        fecha_vencimiento: fechaVenc.toISOString().split('T')[0],
+                        pagada: false
+                    });
+                }
+
+                await supabaseClient.from('cuotas').insert(cuotasRows);
+
+                if (totalInscritos + 1 >= 10) {
+                    await supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', grupoSeleccionado);
+                }
+
+                const prodObj = catalogoProductos.find(p => p.id == productoId);
+                const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
+
+                // 4. Llenar datos en la plantilla oculta para el PDF
+                document.getElementById('pdf-parrafo-intro').innerHTML = `Entre los ciudadanos: <strong>FREDDALY NOEMI BETSABE AGUILAR LOPEZ</strong> titular de la Cédula de Identidad <strong>V- 29.660.089</strong>, mayor de edad, de nacionalidad venezolana, domiciliado En Urb. Las Riberas, Carretera Nacional San Juan La Villa, Calle Paragüitas No.57, Municipio Zamora, Estado Aragua, Venezuela, civilmente hábil, quien en lo sucesivo y a los efectos de este contrato se denominará <strong>EL ACREEDOR</strong>, por una parte, y por la otra <strong>${nombre}</strong>, titular de la Cédula de Identidad <strong>${cedula}</strong>, mayor de edad, de nacionalidad venezolana, domiciliado(a) en: <strong>${direccion}</strong>, civilmente hábil, quien a los mismos efectos del presente contrato se denominará <strong>EL(LA) DEUDOR(A)</strong>, deciden celebrar el presente contrato de <strong>COMPRA PROGRAMADA</strong>, que se regirá bajo las siguientes cláusulas:`;
+                
+                document.getElementById('pdf-modelo').innerText = nombreModelo;
+                document.getElementById('pdf-frecuencia').innerText = frecuencia;
+                document.getElementById('pdf-cuotas').innerText = cantCuotas;
+                document.getElementById('pdf-valor-cuota').innerText = valorCuota;
+                document.getElementById('pdf-precio').innerText = precioTotal;
+                document.getElementById('pdf-tel').innerText = telefono;
+                document.getElementById('pdf-email').innerText = email || 'N/D';
+                document.getElementById('pdf-fecha').innerText = fechaInicio;
+                document.getElementById('pdf-firma-nombre').innerText = nombre;
+                document.getElementById('pdf-firma-cedula').innerText = cedula;
+
+                // 5. Mensaje de Bienvenida exacto
+                const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
+
+                const proxyUrl = 'https://nqjjnirfgnjrvrkswwqh.supabase.co/functions/v1/evolution-proxy';
+
+                // 6. Enviar Mensaje de Bienvenida por WhatsApp
+                await fetch(proxyUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'sendText',
+                        number: telefono,
+                        text: mensajeBienvenida
+                    })
+                });
+
+                // 7. Generar el PDF en segundo plano con un contenedor totalmente aislado de Tailwind
+                const plantillaOriginal = document.getElementById('contrato-pdf-wrapper');
+                
+                const contenedorTemporal = document.createElement('div');
+                contenedorTemporal.style.position = 'fixed';
+                contenedorTemporal.style.left = '-9999px';
+                contenedorTemporal.style.top = '0';
+                contenedorTemporal.style.width = '800px';
+                contenedorTemporal.style.backgroundColor = '#ffffff';
+                contenedorTemporal.style.color = '#000000';
+                contenedorTemporal.style.fontFamily = 'Arial, Helvetica, sans-serif';
+                contenedorTemporal.style.fontSize = '12px';
+                contenedorTemporal.style.lineHeight = '1.6';
+                contenedorTemporal.style.padding = '40px';
+                contenedorTemporal.style.boxSizing = 'border-box';
+                
+                contenedorTemporal.innerHTML = plantillaOriginal.innerHTML;
+                document.body.appendChild(contenedorTemporal);
+
+                const opcionesPdf = {
+                    margin: 10,
+                    filename: `Contrato_${nombre.replace(/\s+/g, '_')}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: {
+                        scale: 2,
+                        useCORS: true,
+                        letterRendering: true
+                    },
+                    jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
+                };
+
+                const pdfDataUri = await html2pdf().set(opcionesPdf).from(contenedorTemporal).outputPdf('datauristring');
+                const pdfBase64Limpio = pdfDataUri.split(',')[1];
+
+                document.body.removeChild(contenedorTemporal);
+
+                const resPdf = await fetch(proxyUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'sendMedia',
+                        number: telefono,
+                        media: pdfBase64Limpio,
+                        fileName: `Contrato_IbotStore_${nombre.replace(/\s+/g, '_')}.pdf`,
+                        caption: `📄 Contrato Oficial de Compra Programada - ${nombre}`
+                    })
+                });
+
+                if (resPdf.ok) {
+                    alert('✅ Venta guardada. Bienvenida y Contrato PDF enviados automáticamente por WhatsApp.');
+                } else {
+                    alert('⚠️ Venta guardada y bienvenida enviada, pero hubo un problema enviando el PDF.');
+                }
+
+                // Limpiar formulario y volver a la lista
+                document.getElementById('form-venta').reset();
+                document.getElementById('fecha_inicio').valueAsDate = new Date();
+                cambiarVista('lista');
+
+            } catch (error) {
+                alert('Error al guardar la venta: ' + error.message);
+            } finally {
+                btnSubmit.disabled = false;
+                btnSubmit.innerHTML = textoOriginalBtn;
+            }
         }
 
-        // Limpiar formulario y volver a la lista
-        document.getElementById('form-venta').reset();
-        document.getElementById('fecha_inicio').valueAsDate = new Date();
-        cambiarVista('lista');
-
-    } catch (error) {
-        alert('Error al guardar la venta: ' + error.message);
-    } finally {
-        btnSubmit.disabled = false;
-        btnSubmit.innerHTML = textoOriginalBtn;
-    }
-}
         function copiarContrato() {
             const txt = document.getElementById('texto_bienvenida').value + "\n\n" + document.getElementById('texto_contrato').value;
             navigator.clipboard.writeText(txt);
