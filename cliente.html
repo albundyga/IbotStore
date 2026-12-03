@@ -190,37 +190,39 @@
             const telDigitos = telefonoOriginal.replace(/\D/g, '');
             const busquedaParcial = telDigitos.slice(-10);
 
+            // Buscar todos los registros de clientes que coincidan (por si hay registros antiguos sin venta)
             const { data: clientes, error: errCli } = await supabaseClient
                 .from('clientes')
                 .select('*')
-                .ilike('telefono_whatsapp', `%${busquedaParcial}%`)
-                .limit(1);
+                .ilike('telefono_whatsapp', `%${busquedaParcial}%`);
 
-            const cliente = clientes ? clientes[0] : null;
-
-            if (errCli || !cliente) {
+            if (errCli || !clientes || clientes.length === 0) {
                 alert('No se encontró ningún cliente registrado con ese número de teléfono.');
                 return;
             }
 
-            clienteActual = cliente;
+            const clienteIds = clientes.map(c => c.id);
 
-            const { data: venta, error: errVen } = await supabaseClient
+            // Buscar las ventas asociadas a cualquiera de esos IDs sin depender de created_at
+            const { data: ventas, error: errVen } = await supabaseClient
                 .from('ventas')
                 .select(`
                     *,
                     productos ( modelo, precio_referencia )
                 `)
-                .eq('cliente_id', cliente.id)
-                .order('created_at', { ascending: false })
-                .limit(1)
-                .single();
+                .in('cliente_id', clienteIds);
 
-            if (errVen || !venta) {
+            if (errVen || !ventas || ventas.length === 0) {
+                console.error('Detalle error ventas:', errVen);
                 alert('El cliente existe pero no tiene ninguna venta o crédito registrado.');
                 return;
             }
 
+            // Tomar la venta activa (o la más reciente en la lista)
+            const venta = ventas.find(v => v.estado === 'activa') || ventas[ventas.length - 1];
+            const cliente = clientes.find(c => c.id === venta.cliente_id) || clientes[0];
+
+            clienteActual = cliente;
             ventaActual = venta;
 
             const { data: cuotas, error: errCcuo } = await supabaseClient
@@ -401,7 +403,6 @@
                         alert('⚠️ ' + (data?.message || 'No se pudo verificar el pago en Binance.'));
                     }
                 } else {
-                    // Flujo para Pago Móvil o Transferencia Bancaria (queda en revisión)
                     btnSubmit.innerHTML = 'Enviando reporte...';
 
                     const { error } = await supabaseClient
