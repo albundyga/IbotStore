@@ -1,29 +1,5 @@
 import { supabaseClient } from './supabaseClient.js';
 
-export let INSTANCE_NAME = 'ibotstore';
-export let whatsappConfigId = null;
-
-export async function inicializarConfigWhatsApp() {
-    try {
-        const { data } = await supabaseClient
-            .from('whatsapp_config')
-            .select('*')
-            .limit(1)
-            .single();
-
-        if (data) {
-            whatsappConfigId = data.id;
-            INSTANCE_NAME = data.instance_name;
-            const label = document.getElementById('wa-instance-label');
-            if (label) label.innerText = INSTANCE_NAME;
-        }
-        verificarEstadoWhatsApp();
-    } catch (e) {
-        console.warn('Iniciando verificación de WhatsApp:', e);
-        verificarEstadoWhatsApp();
-    }
-}
-
 export async function verificarEstadoWhatsApp() {
     const statusText = document.getElementById('wa-status-text');
     const dotStatus = document.getElementById('wa-dot-status');
@@ -64,59 +40,43 @@ export async function verificarEstadoWhatsApp() {
             if (dotStatus) dotStatus.className = 'w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5';
         }
 
-        if (whatsappConfigId) {
-            await supabaseClient
-                .from('whatsapp_config')
-                .update({ is_connected: conectado, updated_at: new Date().toISOString() })
-                .eq('id', whatsappConfigId);
-        }
-
         return conectado;
     } catch (err) {
-        console.error('Error verificando estado vía Edge Function:', err);
+        console.warn('Aviso: Verificación de WhatsApp omitida o sin respuesta de la Edge Function:', err);
         if (statusText) {
-            statusText.innerText = 'Sin respuesta del servidor AWS';
-            statusText.className = 'text-xs font-bold text-rose-400';
+            statusText.innerText = 'Estado no verificado';
+            statusText.className = 'text-xs font-bold text-slate-400';
         }
-        if (dotStatus) dotStatus.className = 'w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5';
+        if (dotStatus) dotStatus.className = 'w-2 h-2 rounded-full bg-slate-500 absolute top-1.5 right-1.5';
         return false;
     }
 }
 
-export async function enviarMensajeWhatsAppAPI(telefono, texto, tipo = 'recordatorio_cuota') {
-    let numeroLimpio = telefono.replace(/\D/g, '');
-    if (numeroLimpio.startsWith('0')) {
-        numeroLimpio = '58' + numeroLimpio.substring(1);
+export async function enviarMensajeWhatsAppAPI(telefono, mensaje, tipo = 'general') {
+    if (!telefono) {
+        alert('El cliente no tiene un número de teléfono registrado.');
+        return false;
     }
 
     try {
+        // Limpiar formato de teléfono (solo números)
+        const telefonoLimpio = String(telefono).replace(/\D/g, '');
+
         const { data, error } = await supabaseClient.functions.invoke('evolution-proxy', {
-            body: {
-                action: 'sendText',
-                number: numeroLimpio,
-                text: texto
+            body: { 
+                action: 'send_message',
+                phone: telefonoLimpio,
+                message: mensaje
             }
         });
 
-        const exito = !error && !data?.error;
-
-        await supabaseClient.from('whatsapp_logs').insert([{
-            cliente_telefono: numeroLimpio,
-            mensaje: texto,
-            tipo: tipo,
-            estado: exito ? 'enviado' : 'error',
-            respuesta_api: data || error
-        }]);
-
-        if (exito) {
-            alert('✅ Mensaje enviado automáticamente por WhatsApp.');
-            return true;
-        } else {
-            throw new Error(data?.message || error?.message || 'Error en API');
-        }
-    } catch (error) {
-        console.warn('Fallo envío automático vía API, abriendo WhatsApp Web como respaldo:', error);
-        window.open(`https://api.whatsapp.com/send?phone=${numeroLimpio}&text=${encodeURIComponent(texto)}`, '_blank');
+        if (error) throw error;
+        return true;
+    } catch (e) {
+        console.error('Error al enviar mensaje de WhatsApp:', e);
+        // Fallback alternativo usando enlace directo web si la API falla
+        const urlWeb = `https://api.whatsapp.com/send?phone=${telefono}&text=${encodeURIComponent(mensaje)}`;
+        window.open(urlWeb, '_blank');
         return false;
     }
 }
