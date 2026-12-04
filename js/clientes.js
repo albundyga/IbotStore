@@ -1,8 +1,6 @@
 import { supabaseClient } from './supabaseClient.js';
 
-/**
- * Abre el modal para buscar y filtrar clientes.
- */
+/**  Abre el modal para buscar y filtrar clientes.  */
 export function abrirModalBuscador() {
     const modal = document.getElementById('modal-buscador-clientes');
     if (modal) {
