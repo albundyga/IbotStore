@@ -4,122 +4,1759 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>IbotStore - Control de Cuotas</title>
-    <!-- Tailwind CSS -->
+    <!-- Tailwind CSS para diseño moderno -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- SDK de Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <!-- jsPDF -->
+    <!-- jsPDF puro para generar contratos PDF nativos sin conflictos de CSS/Tailwind -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <!-- Iconos Lucide -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Estilos limpios para el documento PDF oculto */
+        #contrato-pdf-template {
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 11pt;
+            line-height: 1.5;
+            color: #000;
+            background: #fff;
+            padding: 20px;
+        }
+    </style>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen pb-20">
 
-    <!-- (HTML de cabecera, columnas y modales se mantienen igual...) -->
-<div class="max-w-7xl mx-auto px-4 py-6">
-    <!-- Barra Superior / Cabecera -->
-    <header class="flex flex-col md:flex-row justify-between items-center bg-slate-800/80 backdrop-blur border border-slate-700/60 p-4 rounded-2xl mb-6 gap-4">
-        <div class="flex items-center gap-3">
-            <img src="logo.png" alt="Logo" class="w-10 h-10 object-contain rounded-lg bg-slate-900 p-1 border border-slate-700">
-            <div>
-                <h1 class="text-lg font-bold text-white tracking-wide">IbotStore</h1>
-                <p class="text-xs text-slate-400">Sistema de Control de Cuotas y Ventas</p>
-            </div>
+    <!-- Header / Barra Superior con Logo Ancho y Versión a la Derecha -->
+    <header class="bg-slate-800 border-b border-slate-700 px-4 py-3 sticky top-0 z-50 flex justify-between items-center shadow-md">
+        <!-- Logo de IbotStore (mínimo una cuarta parte del ancho) -->
+        <div class="flex items-center w-1/4 min-w-[110px]">
+            <img src="logo.png" alt="IbotStore Logo" class="w-full max-w-[160px] h-auto rounded-lg object-contain bg-slate-900/50 p-1 border border-slate-700">
         </div>
-        
-        <div class="flex flex-wrap items-center gap-2">
-            <button onclick="abrirModalBuscador()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
-                <i data-lucide="search" class="w-4 h-4"></i> Buscar Clientes
-            </button>
-            <button onclick="abrirModalAprobaciones()" class="bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 border border-emerald-500/40 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
-                <i data-lucide="check-circle" class="w-4 h-4"></i> Pagos Pendientes
-            </button>
+
+        <!-- Versión en la esquina superior derecha -->
+        <div>
+            <span id="version-app" class="text-[10px] bg-slate-900 text-emerald-400 px-2.5 py-1 rounded border border-slate-700 font-mono shadow-inner" title="Versión de control de cambios">v2.x</span>
         </div>
     </header>
 
-    <!-- Panel de Contenido Principal -->
-    <main class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <!-- Columna Izquierda: Formulario / Registro -->
-        <section class="bg-slate-800/50 border border-slate-700/60 p-5 rounded-2xl">
-            <h2 class="text-sm font-bold text-white mb-4 flex items-center gap-2">
-                <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-400"></i> Registrar Venta / Cuota
-            </h2>
-            <!-- Controles y campos del formulario -->
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Cliente</label>
-                    <input type="text" id="input-cliente-nombre" placeholder="Nombre o Cédula" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+    <!-- Contenedor Principal con Columna Izquierda para Botones de Acceso Rápido -->
+    <div class="p-4 max-w-md mx-auto grid grid-cols-4 gap-3 items-start">
+
+        <!-- Columna Izquierda: Botones de Acceso Rápido en Columna -->
+        <aside class="col-span-1 flex flex-col gap-2 pt-1 sticky top-16 z-40">
+            <button onclick="cambiarVista('nuevo')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-2.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 shadow-lg transition text-center">
+                <i data-lucide="plus" class="w-4 h-4"></i> Venta
+            </button>
+            <button onclick="abrirModalAprobaciones()" class="bg-amber-600 hover:bg-amber-500 text-white px-2 py-2.5 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-1 shadow-lg transition text-center relative">
+                <span id="badge-por-aprobar" class="hidden bg-rose-600 text-white text-[9px] font-extrabold px-1.5 py-0.2 rounded-full absolute -top-1.5 -right-1.5 border border-slate-900 shadow">0</span>
+                <i data-lucide="shield-check" class="w-4 h-4"></i> Por Aprobar
+            </button>
+            <button onclick="abrirModalBuscador()" class="bg-sky-600 hover:bg-sky-500 text-white px-2 py-2.5 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-1 shadow-lg transition text-center">
+                <i data-lucide="search" class="w-4 h-4"></i> Buscar
+            </button>
+            <button onclick="abrirModalProducto()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-400 px-2 py-2.5 rounded-xl text-[11px] font-medium flex flex-col items-center justify-center gap-1 shadow transition text-center">
+                <i data-lucide="package-plus" class="w-4 h-4"></i> Productos
+            </button>
+            <button onclick="abrirModalGrupos()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-400 px-2 py-2.5 rounded-xl text-[11px] font-medium flex flex-col items-center justify-center gap-1 shadow transition text-center">
+                <i data-lucide="layers" class="w-4 h-4"></i> Grupos
+            </button>
+            <button onclick="abrirModalWhatsApp()" class="bg-slate-800 hover:bg-slate-700 border border-emerald-700/60 text-emerald-400 px-2 py-2.5 rounded-xl text-[11px] font-medium flex flex-col items-center justify-center gap-1 shadow transition text-center relative">
+                <span id="wa-dot-status" class="w-2 h-2 rounded-full bg-amber-400 absolute top-1.5 right-1.5" title="Estado de conexión"></span>
+                <i data-lucide="qr-code" class="w-4 h-4"></i> WhatsApp
+            </button>
+        </aside>
+
+        <!-- Contenido Central (Listados y Formularios) -->
+        <main class="col-span-3 space-y-4">
+
+            <!-- VISTA 1: LISTADO DE CUOTAS / COBROS -->
+            <div id="vista-lista" class="space-y-4">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Próximos Vencimientos</h2>
+                    <span id="contador-pendientes" class="text-[11px] bg-slate-800 text-emerald-400 px-2 py-0.5 rounded-full border border-slate-700">Cargando...</span>
                 </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Monto de la Cuota</label>
-                    <input type="number" id="input-monto-cuota" placeholder="0.00" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+
+                <div id="lista-cuotas" class="space-y-3">
+                    <div class="bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md">
+                        <p class="text-center text-xs text-slate-500 py-4">Cargando cobros...</p>
+                    </div>
                 </div>
-                <button onclick="guardarVenta()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs transition shadow-lg shadow-emerald-900/30">
-                    Guardar Registro
+            </div>
+
+            <!-- VISTA 2: FORMULARIO NUEVA VENTA -->
+            <div id="vista-nuevo" class="hidden space-y-4">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-base font-bold text-white">Registrar Nueva Venta</h2>
+                    <button onclick="cambiarVista('lista')" class="text-slate-400 hover:text-white text-xs">Cancelar</button>
+                </div>
+
+                <form id="form-venta" onsubmit="guardarVenta(event)" class="bg-slate-800 border border-slate-700 p-4 rounded-2xl space-y-4 shadow-xl">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Seleccionar Grupo / Tanda (Cupo máx. 10)</label>
+                        <select id="grupo_select" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
+                            <option value="">Cargando grupos activos...</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Número de Orden / Entrega</label>
+                        <input type="number" id="n_orden" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. 1">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Nombre Completo del Participante</label>
+                        <input type="text" id="cliente_nombre" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Nombre y Apellido">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Cédula de Identidad</label>
+                            <input type="text" id="cliente_cedula" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="V-12345678">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Teléfono WhatsApp</label>
+                            <input type="text" id="cliente_tel" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="584141234567">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Dirección Física de Domicilio</label>
+                        <textarea id="cliente_direccion" required rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Urbanización, Calle, Casa/Apto, Municipio, Estado"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Correo Electrónico (Email)</label>
+                        <input type="email" id="cliente_email" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="cliente@correo.com">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Foto del Documento de Identidad (Cédula)</label>
+                        <input type="file" id="cliente_foto_file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Seleccionar Producto del Catálogo</label>
+                        <select id="producto_select" required onchange="seleccionarProducto()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
+                            <option value="">Cargando productos...</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Precio Total ($)</label>
+                            <input type="number" step="0.01" id="precio_total" required oninput="calcularCuota()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="250.00">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Cant. Cuotas</label>
+                            <input type="number" id="cant_cuotas" value="10" required oninput="calcularCuota()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Valor de la Cuota ($)</label>
+                            <input type="number" step="0.01" id="valor_cuota" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm bg-slate-950 font-bold text-emerald-400" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Frecuencia</label>
+                            <select id="frecuencia" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
+                                <option value="Quincenal">Quincenal</option>
+                                <option value="Mensual">Mensual</option>
+                                <option value="Semanal">Semanal</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Fecha de la 1era Cuota / Inicio</label>
+                        <input type="date" id="fecha_inicio" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 mt-4">
+                        <i data-lucide="save" class="w-5 h-5"></i> Guardar Venta y Generar Contrato
+                    </button>
+                </form>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- MODAL DE PAGOS POR APROBACIÓN MANUAL (PAGO MÓVIL / TRANSFERENCIAS) -->
+    <div id="modal-aprobaciones" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <div>
+                    <h3 class="font-bold text-base text-white flex items-center gap-2">
+                        <i data-lucide="shield-check" class="text-amber-400"></i> Pagos por Aprobación
+                    </h3>
+                    <span class="text-[11px] text-slate-400">Reportes bancarios pendientes de revisión manual</span>
+                </div>
+                <button onclick="cerrarModalAprobaciones()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
-        </section>
 
-        <!-- Columna Derecha: Listado de Cuotas Pendientes -->
-        <section class="lg:col-span-2 bg-slate-800/50 border border-slate-700/60 p-5 rounded-2xl">
-            <h2 class="text-sm font-bold text-white mb-4 flex items-center gap-2">
-                <i data-lucide="list" class="w-4 h-4 text-emerald-400"></i> Cuotas y Pagos Pendientes
-            </h2>
-            <div id="contenedor-cuotas-pendientes" class="space-y-3">
-                <!-- Se llena dinámicamente con app.js -->
-                <p class="text-slate-500 text-xs text-center py-8">Cargando registros...</p>
+            <div id="lista-pagos-por-aprobar" class="overflow-y-auto space-y-3 flex-1 pr-1 text-xs">
+                <p class="text-center text-xs text-slate-500 py-6">Cargando reportes...</p>
             </div>
-        </section>
-    </main>
-</div>
-
-<!-- Modal Buscador de Clientes -->
-<div id="modal-buscador-clientes" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-    <div class="bg-slate-800 border border-slate-700 w-full max-w-lg rounded-2xl p-5 shadow-2xl">
-        <div class="flex justify-between items-center mb-4">
-            <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                <i data-lucide="search" class="w-4 h-4 text-emerald-400"></i> Buscar Cliente
-            </h3>
-            <button onclick="cerrarModalBuscador()" class="text-slate-400 hover:text-white text-xs font-bold px-2 py-1 bg-slate-700 rounded-lg">✕</button>
-        </div>
-        <input type="text" id="input-buscar-cliente" oninput="buscarClienteFiltro()" placeholder="Escribe el nombre o cédula..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 mb-4">
-        <div id="lista-resultados-clientes" class="space-y-2 max-h-60 overflow-y-auto">
-            <!-- Resultados de búsqueda -->
         </div>
     </div>
-</div>
-    <!-- Script Principal como Módulo -->
-    <script type="module">
-    import { verificarEstadoWhatsApp, enviarMensajeWhatsAppAPI } from './js/whatsapp.js';
-    import { abrirModalAprobaciones, cerrarModalAprobaciones, aprobarPagoManual, rechazarPagoManual } from './js/pagos.js';
-    import { abrirModalBuscador, cerrarModalBuscador, buscarClienteFiltro, eliminarClienteCompleto } from './js/clientes.js';
-    import { cambiarVista, calcularCuota, seleccionarProducto, guardarVenta, cargarCuotasPendientes, marcarPagada, cargarVersionGit } from './js/app.js';
 
-    // Exponer funciones necesarias para los botones onclick del HTML
-    window.cambiarVista = cambiarVista;
-    window.calcularCuota = calcularCuota;
-    // Exponer seleccionarProducto para ser usado en botones de selección de producto en el HTML //
-    window.seleccionarProducto = seleccionarProducto;
-    window.seleccionarProducto = seleccionarProducto;
-    window.guardarVenta = guardarVenta;
-    window.marcarPagada = marcarPagada;
-    window.abrirModalAprobaciones = abrirModalAprobaciones;
-    window.cerrarModalAprobaciones = cerrarModalAprobaciones;
-    window.aprobarPagoManual = aprobarPagoManual;
-    window.rechazarPagoManual = rechazarPagoManual;
-    window.abrirModalBuscador = abrirModalBuscador;
-    window.cerrarModalBuscador = cerrarModalBuscador;
-    window.buscarClienteFiltro = buscarClienteFiltro;
-    window.eliminarClienteCompleto = eliminarClienteCompleto;
-    window.verificarEstadoWhatsApp = verificarEstadoWhatsApp;
-    window.enviarMensajeWhatsAppAPI = enviarMensajeWhatsAppAPI;
+    <!-- MODAL PARA EVOLUTION API (ESTADO Y CÓDIGO QR WHATSAPP) -->
+    <div id="modal-whatsapp" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="qr-code" class="text-emerald-400"></i> Conexión WhatsApp API
+                </h3>
+                <button onclick="cerrarModalWhatsApp()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
 
-    window.onload = () => {
-        cargarCuotasPendientes();
-        cargarVersionGit();
-        verificarEstadoWhatsApp();
+            <!-- Estado actual de la instancia -->
+            <div class="bg-slate-900 border border-slate-700 p-3 rounded-xl flex justify-between items-center">
+                <div>
+                    <span class="text-[11px] text-slate-400 block">Instancia: <strong class="text-white" id="wa-instance-label">ibotstore</strong></span>
+                    <span id="wa-status-text" class="text-xs font-bold text-amber-400">Verificando estado...</span>
+                </div>
+                <button onclick="verificarEstadoWhatsApp()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 transition">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Estado
+                </button>
+            </div>
+
+            <!-- Contenedor del QR -->
+            <div class="bg-slate-900 border border-slate-700 p-4 rounded-xl flex flex-col items-center justify-center text-center space-y-3">
+                <div id="qr-container" class="w-52 h-52 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-center overflow-hidden p-2">
+                    <img id="qr-whatsapp" class="hidden w-full h-full object-contain rounded-lg" alt="Código QR WhatsApp" />
+                    <p id="qr-placeholder" class="text-xs text-slate-400 px-3">Presiona "Generar / Actualizar QR" si necesitas vincular el dispositivo.</p>
+                </div>
+
+                <button onclick="cargarQRWhatsApp()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-xl shadow transition text-xs flex items-center justify-center gap-2">
+                    <i data-lucide="scan-line" class="w-4 h-4"></i> Generar / Actualizar QR
+                </button>
+            </div>
+
+            <!-- Envío de prueba rápido -->
+            <div class="border-t border-slate-700 pt-3 space-y-2">
+                <label class="block text-[11px] font-medium text-slate-400">Prueba rápida de envío (Número con código país):</label>
+                <div class="flex gap-2">
+                    <input type="text" id="wa-test-phone" placeholder="Ej. 584141234567" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-emerald-500">
+                    <button onclick="probarEnvioWhatsApp()" class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1 transition">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i> Probar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PARA BUSCAR CLIENTES -->
+    <div id="modal-buscador" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="search" class="text-sky-400"></i> Buscar Cliente
+                </h3>
+                <button onclick="cerrarModalBuscador()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div>
+                <input type="text" id="input-buscar-cliente" oninput="buscarClienteFiltro()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-xs focus:outline-none focus:border-sky-500" placeholder="Escribe el nombre o cédula...">
+            </div>
+
+            <div id="resultados-busqueda-cliente" class="overflow-y-auto space-y-2.5 flex-1 pr-1 text-xs">
+                <p class="text-center text-xs text-slate-500 py-4">Escribe un nombre para buscar...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PARA MOSTRAR CONTRATO OFICIAL Y BIENVENIDA -->
+    <div id="modal-contrato" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="file-text" class="text-emerald-400"></i> Contrato y Bienvenida
+                </h3>
+                <button onclick="cerrarModalContrato()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="overflow-y-auto space-y-3 flex-1 pr-1 text-xs">
+                <div>
+                    <label class="font-semibold text-slate-300 block mb-1">Mensaje de Bienvenida para WhatsApp:</label>
+                    <textarea id="texto_bienvenida" rows="3" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-slate-200 text-xs focus:outline-none"></textarea>
+                </div>
+                <div>
+                    <label class="font-semibold text-slate-300 block mb-1">Texto del Contrato Oficial:</label>
+                    <textarea id="texto_contrato" rows="12" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-slate-200 text-xs focus:outline-none font-mono"></textarea>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-700">
+                <button onclick="descargarPDF()" class="bg-sky-600 hover:bg-sky-500 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-1 transition text-xs shadow">
+                    <i data-lucide="download" class="w-4 h-4"></i> Descargar PDF
+                </button>
+                <button onclick="copiarContrato()" class="bg-slate-700 hover:bg-slate-600 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-1 transition text-xs">
+                    <i data-lucide="copy" class="w-4 h-4"></i> Copiar
+                </button>
+                <button id="btn-enviar-wa" onclick="enviarWhatsAppContrato()" class="bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-1 transition text-xs shadow">
+                    <i data-lucide="send" class="w-4 h-4"></i> WhatsApp
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PARA GESTIONAR GRUPOS -->
+    <div id="modal-grupos" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="layers" class="text-emerald-400"></i> Gestión de Grupos / Tandas
+                </h3>
+                <button onclick="cerrarModalGrupos()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="form-nuevo-grupo" onsubmit="guardarGrupo(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Nombre del Grupo (Ej. Grupo 1, Tanda A)</label>
+                    <input type="text" id="nombre_nuevo_grupo" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. Grupo 1">
+                </div>
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2.5 rounded-xl shadow transition text-sm">
+                    Crear Nuevo Grupo
+                </button>
+            </form>
+
+            <div class="border-t border-slate-700 pt-3">
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Estado de Grupos Registrados</h4>
+                <div id="lista-grupos-modal" class="max-h-44 overflow-y-auto space-y-2 pr-1">
+                    <p class="text-xs text-slate-500 text-center py-2">Cargando grupos...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PARA GESTIONAR PRODUCTOS -->
+    <div id="modal-producto" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="package" class="text-emerald-400"></i> Catálogo de Productos
+                </h3>
+                <button onclick="cerrarModalProducto()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="form-nuevo-producto" onsubmit="guardarProducto(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Modelo / Nombre</label>
+                    <input type="text" id="nuevo_modelo" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="Ej. Cafetera Pro">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Precio Referencia ($)</label>
+                    <input type="number" step="0.01" id="nuevo_precio" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500" placeholder="150.00">
+                </div>
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2.5 rounded-xl shadow transition text-sm">
+                    Guardar Producto
+                </button>
+            </form>
+
+            <div class="border-t border-slate-700 pt-3">
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Registrados</h4>
+                <div id="lista-productos-modal" class="max-h-40 overflow-y-auto space-y-2 pr-1">
+                    <p class="text-xs text-slate-500 text-center py-2">Cargando...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL NIVEL 1: PARTICIPANTES INSCRITOS EN UN GRUPO -->
+    <div id="modal-grupo-usuarios" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <div>
+                    <h3 class="font-bold text-base text-white flex items-center gap-2">
+                        <i data-lucide="users" class="text-emerald-400"></i> <span id="titulo-grupo-usuarios">Participantes</span>
+                    </h3>
+                    <span id="subtitulo-grupo-usuarios" class="text-[11px] text-slate-400">Cargando inscritos...</span>
+                </div>
+                <button onclick="cerrarModalGrupoUsuarios()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="lista-usuarios-grupo" class="overflow-y-auto space-y-2.5 flex-1 pr-1">
+                <p class="text-center text-xs text-slate-500 py-4">Cargando lista...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL NIVEL 2: FICHA COMPLETA DEL CLIENTE + FOTO CÉDULA + CONTRATO PDF -->
+    <div id="modal-ficha-cliente" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="id-card" class="text-sky-400"></i> Ficha del Participante
+                </h3>
+                <button onclick="cerrarModalFichaCliente()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="contenido-ficha-cliente" class="overflow-y-auto space-y-3 flex-1 pr-1 text-xs">
+                <!-- Se llena dinámicamente -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL NIVEL 3: HISTORIAL DE CUOTAS (PENDIENTES Y PAGADAS CON DETALLES) -->
+    <div id="modal-historial-cuotas" class="hidden fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <div>
+                    <h3 class="font-bold text-base text-white flex items-center gap-2">
+                        <i data-lucide="receipt" class="text-emerald-400"></i> Registro de Cuotas
+                    </h3>
+                    <span id="subtitulo-historial-cuotas" class="text-[11px] text-slate-400"></span>
+                </div>
+                <button onclick="cerrarModalHistorialCuotas()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="contenido-historial-cuotas" class="overflow-y-auto space-y-3 flex-1 pr-1 text-xs">
+                <!-- Se llena dinámicamente -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Script de Conexión y Lógica -->
+    <script>
+        const SUPABASE_URL = 'https://nqjjnirfgnjrvrkswwqh.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5xampuaXJmZ25qcnZya3N3d3FoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMDMwNDIsImV4cCI6MjExMTU3OTA0Mn0.2OMbxsJPW8UFXaXnm0jolMlsdnH5kpcYho9QNXlhCUQ';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // --- CONFIGURACIÓN EVOLUTION API VÍA SUPABASE EDGE FUNCTION (HTTPS) ---
+        let INSTANCE_NAME = 'ibotstore';
+        let whatsappConfigId = null;
+
+        let catalogoProductos = [];
+        let ventasGrupoActual = [];
+
         lucide.createIcons();
-    };
-</script>
+        document.getElementById('fecha_inicio').valueAsDate = new Date();
+
+        // --- MÓDULO DE PAGOS POR APROBACIÓN MANUAL ---
+        async function actualizarContadorAprobaciones() {
+            try {
+                const { count, error } = await supabaseClient
+                    .from('cuotas')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('pagada', false)
+                    .eq('estado_verificacion', 'en_revision');
+
+                const badge = document.getElementById('badge-por-aprobar');
+                if (!badge) return;
+
+                if (!error && count && count > 0) {
+                    badge.innerText = count;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            } catch (e) {
+                console.warn('Error contando pagos por aprobar:', e);
+            }
+        }
+
+        function abrirModalAprobaciones() {
+            document.getElementById('modal-aprobaciones').classList.remove('hidden');
+            cargarPagosPorAprobar();
+        }
+
+        function cerrarModalAprobaciones() {
+            document.getElementById('modal-aprobaciones').classList.add('hidden');
+        }
+
+        async function cargarPagosPorAprobar() {
+            const contenedor = document.getElementById('lista-pagos-por-aprobar');
+            contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-6">Consultando reportes pendientes...</p>';
+
+            const { data, error } = await supabaseClient
+                .from('cuotas')
+                .select(`
+                    id, numero_cuota, monto_esperado, fecha_vencimiento, metodo_pago, referencia_pago,
+                    ventas (
+                        grupo, numero_orden_entrega,
+                        clientes ( nombre_completo, telefono_whatsapp, cedula ),
+                        productos ( modelo )
+                    )
+                `)
+                .eq('pagada', false)
+                .eq('estado_verificacion', 'en_revision')
+                .order('fecha_vencimiento', { ascending: true });
+
+            if (error) {
+                contenedor.innerHTML = `<p class="text-center text-xs text-rose-400 py-4">Error: ${error.message}</p>`;
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                contenedor.innerHTML = `
+                    <div class="text-center py-8 space-y-2">
+                        <p class="text-emerald-400 font-semibold text-xs">✅ ¡Todo al día!</p>
+                        <p class="text-slate-400 text-[11px]">No hay pagos pendientes de aprobación manual.</p>
+                    </div>
+                `;
+                actualizarContadorAprobaciones();
+                return;
+            }
+
+            contenedor.innerHTML = '';
+            data.forEach(c => {
+                const venta = c.ventas || {};
+                const cliente = venta.clientes || {};
+                const prod = venta.productos ? venta.productos.modelo : 'N/D';
+
+                const card = document.createElement('div');
+                card.className = "bg-slate-900 border border-amber-700/50 p-3.5 rounded-xl space-y-2.5 shadow";
+                card.innerHTML = `
+                    <div class="flex justify-between items-start border-b border-slate-800 pb-2">
+                        <div>
+                            <span class="text-[10px] bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded font-bold">
+                                ${venta.grupo || 'General'} • Orden #${venta.numero_orden_entrega || '0'}
+                            </span>
+                            <h4 class="font-bold text-white text-sm mt-1">${cliente.nombre_completo || 'Sin nombre'}</h4>
+                            <p class="text-[11px] text-slate-400">C.I: ${cliente.cedula || 'N/D'} • ${prod}</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-base font-bold text-emerald-400 block">$${c.monto_esperado}</span>
+                            <span class="text-[10px] text-slate-400">Cuota N° ${c.numero_cuota}</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-lg space-y-1 text-[11px]">
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Método / Banco:</span>
+                            <strong class="text-slate-200">${c.metodo_pago || 'N/D'}</strong>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">N° Referencia:</span>
+                            <strong class="text-amber-300 font-mono select-all">${c.referencia_pago || 'N/D'}</strong>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Vencimiento cuota:</span>
+                            <span class="text-slate-300">${c.fecha_vencimiento}</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button onclick="aprobarPagoManual('${c.id}', '${cliente.telefono_whatsapp || ''}', '${(cliente.nombre_completo || '').replace(/'/g, '')}', ${c.numero_cuota}, ${c.monto_esperado}, '${(c.metodo_pago || '').replace(/'/g, '')}', '${(c.referencia_pago || '').replace(/'/g, '')}')" class="bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 shadow transition">
+                            <i data-lucide="check" class="w-4 h-4"></i> Aprobar Pago
+                        </button>
+                        <button onclick="rechazarPagoManual('${c.id}', '${cliente.telefono_whatsapp || ''}', '${(cliente.nombre_completo || '').replace(/'/g, '')}', ${c.numero_cuota}, '${(c.referencia_pago || '').replace(/'/g, '')}')" class="bg-rose-950 hover:bg-rose-900 border border-rose-800 text-rose-300 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition">
+                            <i data-lucide="x-circle" class="w-4 h-4"></i> Rechazar
+                        </button>
+                    </div>
+                `;
+                contenedor.appendChild(card);
+            });
+            lucide.createIcons();
+            actualizarContadorAprobaciones();
+        }
+
+        async function aprobarPagoManual(cuotaId, telefono, nombreCliente, numCuota, monto, metodo, ref) {
+            if (!confirm(`¿Confirmas que verificaste en el banco la referencia ${ref} por $${monto} de ${nombreCliente}?`)) return;
+
+            const { error } = await supabaseClient
+                .from('cuotas')
+                .update({
+                    pagada: true,
+                    fecha_pago: new Date().toISOString(),
+                    estado_verificacion: 'aprobado_manual'
+                })
+                .eq('id', cuotaId);
+
+            if (error) {
+                alert('Error al aprobar el pago: ' + error.message);
+                return;
+            }
+
+            if (telefono) {
+                const msgRecibo = `✅ *IbotStore - Pago Verificado y Aprobado*\n\nHola *${nombreCliente}*, hemos confirmado en nuestra cuenta bancaria tu pago vía *${metodo}* (Ref: *${ref}*) correspondiente a tu cuota N° *${numCuota}* por *$${monto}*.\n\n¡Tu cuota ha sido acreditada! Gracias por tu puntualidad.`;
+                await enviarMensajeWhatsAppAPI(telefono, msgRecibo, 'confirmacion_pago');
+            } else {
+                alert('✅ Pago aprobado y cuota acreditada.');
+            }
+
+            cargarPagosPorAprobar();
+            cargarCuotasPendientes();
+        }
+
+        async function rechazarPagoManual(cuotaId, telefono, nombreCliente, numCuota, ref) {
+            if (!confirm(`¿Seguro que deseas rechazar el reporte (Ref: ${ref}) de ${nombreCliente}? La cuota volverá a estado pendiente.`)) return;
+
+            const { error } = await supabaseClient
+                .from('cuotas')
+                .update({
+                    pagada: false,
+                    referencia_pago: null,
+                    metodo_pago: null,
+                    estado_verificacion: 'rechazado'
+                })
+                .eq('id', cuotaId);
+
+            if (error) {
+                alert('Error al rechazar el reporte: ' + error.message);
+                return;
+            }
+
+            if (telefono && confirm('¿Deseas notificar al cliente por WhatsApp que su comprobante fue rechazado para que lo vuelva a enviar?')) {
+                const msgRechazo = `⚠️ *IbotStore - Comprobante No Verificado*\n\nHola *${nombreCliente}*, no pudimos confirmar en nuestra cuenta bancaria el pago reportado con referencia *${ref}* para tu cuota N° *${numCuota}*.\n\nPor favor verifica los datos de la transferencia y vuelve a reportarlo desde tu portal de cliente.`;
+                await enviarMensajeWhatsAppAPI(telefono, msgRechazo, 'rechazo_pago');
+            } else {
+                alert('Reporte rechazado. La cuota volvió a estar disponible para reportar.');
+            }
+
+            cargarPagosPorAprobar();
+            cargarCuotasPendientes();
+        }
+
+        async function inicializarConfigWhatsApp() {
+            try {
+                const { data } = await supabaseClient
+                    .from('whatsapp_config')
+                    .select('*')
+                    .limit(1)
+                    .single();
+
+                if (data) {
+                    whatsappConfigId = data.id;
+                    INSTANCE_NAME = data.instance_name;
+                    document.getElementById('wa-instance-label').innerText = INSTANCE_NAME;
+                }
+                verificarEstadoWhatsApp();
+            } catch (e) {
+                console.warn('Iniciando verificación de WhatsApp:', e);
+                verificarEstadoWhatsApp();
+            }
+        }
+
+        function abrirModalWhatsApp() {
+            document.getElementById('modal-whatsapp').classList.remove('hidden');
+            verificarEstadoWhatsApp();
+        }
+
+        function cerrarModalWhatsApp() {
+            document.getElementById('modal-whatsapp').classList.add('hidden');
+        }
+
+        // Verificar estado de la instancia vía Supabase Edge Function
+        async function verificarEstadoWhatsApp() {
+            const statusText = document.getElementById('wa-status-text');
+            const dotStatus = document.getElementById('wa-dot-status');
+            if (statusText) {
+                statusText.innerText = 'Consultando API...';
+                statusText.className = 'text-xs font-bold text-amber-400';
+            }
+
+            try {
+                const { data, error } = await supabaseClient.functions.invoke('evolution-proxy', {
+                    body: { action: 'status' }
+                });
+
+                if (error) throw error;
+
+                const estado = data?.instance?.state || data?.state || 'close';
+                const conectado = estado === 'open';
+
+                if (conectado) {
+                    if (statusText) {
+                        statusText.innerText = 'Conectado (En línea)';
+                        statusText.className = 'text-xs font-bold text-emerald-400';
+                    }
+                    if (dotStatus) dotStatus.className = 'w-2 h-2 rounded-full bg-emerald-400 absolute top-1.5 right-1.5';
+                    
+                    const imgEl = document.getElementById('qr-whatsapp');
+                    const phEl = document.getElementById('qr-placeholder');
+                    if (imgEl && phEl) {
+                        imgEl.classList.add('hidden');
+                        phEl.classList.remove('hidden');
+                        phEl.innerText = '✅ Dispositivo vinculado correctamente.';
+                    }
+                } else {
+                    if (statusText) {
+                        statusText.innerText = `Desconectado (${estado})`;
+                        statusText.className = 'text-xs font-bold text-rose-400';
+                    }
+                    if (dotStatus) dotStatus.className = 'w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5';
+                }
+
+                if (whatsappConfigId) {
+                    await supabaseClient
+                        .from('whatsapp_config')
+                        .update({ is_connected: conectado, updated_at: new Date().toISOString() })
+                        .eq('id', whatsappConfigId);
+                }
+
+                return conectado;
+            } catch (err) {
+                console.error('Error verificando estado vía Edge Function:', err);
+                if (statusText) {
+                    statusText.innerText = 'Sin respuesta del servidor AWS';
+                    statusText.className = 'text-xs font-bold text-rose-400';
+                }
+                if (dotStatus) dotStatus.className = 'w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5';
+                return false;
+            }
+        }
+
+        // Generar y mostrar el Código QR vía Supabase Edge Function
+        async function cargarQRWhatsApp() {
+            const imgElement = document.getElementById('qr-whatsapp');
+            const placeholder = document.getElementById('qr-placeholder');
+            if (!imgElement || !placeholder) return;
+
+            imgElement.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+            placeholder.innerText = 'Generando código QR...';
+
+            try {
+                const { data, error } = await supabaseClient.functions.invoke('evolution-proxy', {
+                    body: { action: 'qr' }
+                });
+
+                if (error) throw error;
+
+                if (data?.base64) {
+                    imgElement.src = data.base64;
+                    imgElement.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                } else if (data?.instance?.state === 'open' || data?.state === 'open') {
+                    placeholder.innerText = '✅ ¡WhatsApp ya está conectado y activo!';
+                    verificarEstadoWhatsApp();
+                } else {
+                    placeholder.innerText = 'No se recibió código QR. Verifica la instancia en AWS.';
+                }
+            } catch (err) {
+                console.error('Error al obtener QR vía Edge Function:', err);
+                placeholder.innerText = 'Error de conexión con Evolution API.';
+            }
+        }
+
+        // Enviar mensaje vía Edge Function + Log en Supabase
+        async function enviarMensajeWhatsAppAPI(telefono, texto, tipo = 'recordatorio_cuota') {
+            let numeroLimpio = telefono.replace(/\D/g, '');
+            if (numeroLimpio.startsWith('0')) {
+                numeroLimpio = '58' + numeroLimpio.substring(1);
+            }
+
+            try {
+                const { data, error } = await supabaseClient.functions.invoke('evolution-proxy', {
+                    body: {
+                        action: 'sendText',
+                        number: numeroLimpio,
+                        text: texto
+                    }
+                });
+
+                const exito = !error && !data?.error;
+
+                await supabaseClient.from('whatsapp_logs').insert([{
+                    cliente_telefono: numeroLimpio,
+                    mensaje: texto,
+                    tipo: tipo,
+                    estado: exito ? 'enviado' : 'error',
+                    respuesta_api: data || error
+                }]);
+
+                if (exito) {
+                    alert('✅ Mensaje enviado automáticamente por WhatsApp.');
+                    return true;
+                } else {
+                    throw new Error(data?.message || error?.message || 'Error en API');
+                }
+            } catch (error) {
+                console.warn('Fallo envío automático vía API, abriendo WhatsApp Web como respaldo:', error);
+                window.open(`https://api.whatsapp.com/send?phone=${numeroLimpio}&text=${encodeURIComponent(texto)}`, '_blank');
+                return false;
+            }
+        }
+
+        // Botón de prueba dentro del modal WhatsApp
+        async function probarEnvioWhatsApp() {
+            const tel = document.getElementById('wa-test-phone').value.trim();
+            if (!tel) {
+                alert('Ingresa un número de teléfono para la prueba.');
+                return;
+            }
+            const btn = document.querySelector('button[onclick="probarEnvioWhatsApp()"]');
+            const textoOriginal = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = 'Enviando...';
+            }
+
+            await enviarMensajeWhatsAppAPI(tel, '🚀 *IbotStore*: Prueba de conexión exitosa con Evolution API.', 'prueba');
+
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = textoOriginal;
+            }
+        }
+
+        // Función para cargar automáticamente el número de commits de GitHub en la versión
+        async function cargarVersionGit() {
+            try {
+                const respuesta = await fetch('https://api.github.com/repos/albundyga/IbotStore/commits?per_page=1');
+                if (respuesta.ok) {
+                    const linkHeader = respuesta.headers.get('Link');
+                    let totalCommits = 1;
+                    if (linkHeader) {
+                        const match = linkHeader.match(/page=(\d+)>; rel="last"/);
+                        if (match) totalCommits = parseInt(match[1]);
+                    } else {
+                        const data = await respuesta.json();
+                        if (Array.isArray(data)) totalCommits = data.length;
+                    }
+                    document.getElementById('version-app').innerText = `v1.${totalCommits}`;
+                } else {
+                    document.getElementById('version-app').innerText = 'v1.x';
+                }
+            } catch (e) {
+                document.getElementById('version-app').innerText = 'v1.0';
+            }
+        }
+
+        function cambiarVista(vista) {
+            if(vista === 'lista') {
+                document.getElementById('vista-lista').classList.remove('hidden');
+                document.getElementById('vista-nuevo').classList.add('hidden');
+                cargarCuotasPendientes();
+            } else {
+                document.getElementById('vista-lista').classList.add('hidden');
+                document.getElementById('vista-nuevo').classList.remove('hidden');
+                cargarProductosEnSelect();
+                cargarGruposEnSelect();
+            }
+        }
+
+        function abrirModalGrupos() {
+            document.getElementById('modal-grupos').classList.remove('hidden');
+            cargarCatalogoGruposModal();
+        }
+        function cerrarModalGrupos() {
+            document.getElementById('modal-grupos').classList.add('hidden');
+            document.getElementById('form-nuevo-grupo').reset();
+        }
+
+        function abrirModalProducto() {
+            document.getElementById('modal-producto').classList.remove('hidden');
+            cargarCatalogoProductoModal();
+        }
+        function cerrarModalProducto() {
+            document.getElementById('modal-producto').classList.add('hidden');
+            document.getElementById('form-nuevo-producto').reset();
+        }
+
+        function abrirModalBuscador() {
+            document.getElementById('modal-buscador').classList.remove('hidden');
+            document.getElementById('input-buscar-cliente').value = '';
+            document.getElementById('resultados-busqueda-cliente').innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Escribe un nombre para buscar...</p>';
+            setTimeout(() => document.getElementById('input-buscar-cliente').focus(), 100);
+        }
+
+        function cerrarModalBuscador() {
+            document.getElementById('modal-buscador').classList.add('hidden');
+        }
+
+        async function buscarClienteFiltro() {
+            const query = document.getElementById('input-buscar-cliente').value.trim();
+            const contenedor = document.getElementById('resultados-busqueda-cliente');
+
+            if (query.length < 2) {
+                contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Escribe al menos 2 letras...</p>';
+                return;
+            }
+
+            contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Buscando...</p>';
+
+            const { data, error } = await supabaseClient
+                .from('clientes')
+                .select(`
+                    id, nombre_completo, cedula, telefono_whatsapp, direccion, foto_cedula,
+                    ventas (
+                        grupo, numero_orden_entrega, estado, contrato_pdf,
+                        productos ( modelo ),
+                        cuotas ( id, numero_cuota, monto_esperado, fecha_vencimiento, pagada )
+                    )
+                `)
+                .ilike('nombre_completo', `%${query}%`)
+                .limit(10);
+
+            if (error) {
+                contenedor.innerHTML = `<p class="text-center text-xs text-red-400 py-4">Error: ${error.message}</p>`;
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">No se encontraron clientes.</p>';
+                return;
+            }
+
+            contenedor.innerHTML = '';
+            data.forEach(cliente => {
+                const card = document.createElement('div');
+                card.className = "bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2";
+                
+                const telCodificado = encodeURIComponent(cliente.telefono_whatsapp);
+                const contratosUrls = (cliente.ventas || []).map(v => v.contrato_pdf).filter(Boolean).join(',');
+
+                let htmlVentas = '';
+                if (cliente.ventas && cliente.ventas.length > 0) {
+                    cliente.ventas.forEach(v => {
+                        const prodModelo = v.productos ? v.productos.modelo : 'N/D';
+                        const cuotasPendientes = v.cuotas ? v.cuotas.filter(c => !c.pagada).length : 0;
+                        const linkContrato = v.contrato_pdf
+                            ? `<a href="${v.contrato_pdf}" target="_blank" class="text-emerald-400 hover:underline text-[10px] block mt-0.5">📄 Ver Contrato PDF guardado</a>`
+                            : '';
+
+                        htmlVentas += `
+                            <div class="bg-slate-800/80 p-2 rounded-lg border border-slate-700/50 mt-1.5 text-[11px]">
+                                <div class="flex justify-between font-semibold text-emerald-400">
+                                    <span>${v.grupo} (Orden #${v.numero_orden_entrega})</span>
+                                    <span>Cuotas pendientes: ${cuotasPendientes}</span>
+                                </div>
+                                <p class="text-slate-300">Producto: ${prodModelo}</p>
+                                <a href="https://albundyga.github.io/IbotStore/cliente.html?tel=${telCodificado}" target="_blank" class="text-sky-400 hover:underline text-[10px] block mt-1">
+                                    🔗 Ver portal del cliente
+                                </a>
+                                ${linkContrato}
+                            </div>
+                        `;
+                    });
+                } else {
+                    htmlVentas = '<p class="text-[11px] text-slate-400 italic mt-1">Sin ventas registradas.</p>';
+                }
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h4 class="font-bold text-white text-xs">${cliente.nombre_completo}</h4>
+                            <p class="text-[10px] text-slate-400">Cédula: ${cliente.cedula || 'N/D'} | Tel: ${cliente.telefono_whatsapp}</p>
+                        </div>
+                        <div class="flex gap-1.5">
+                            <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent('Hola ' + cliente.nombre_completo + ', nos comunicamos de IbotStore.')}" target="_blank" class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1">
+                                💬 Chat
+                            </a>
+                            <button onclick="eliminarClienteCompleto('${cliente.id}', '${cliente.foto_cedula || ''}', '${contratosUrls}')" class="bg-rose-950 text-rose-400 border border-rose-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-rose-900 transition" title="Eliminar cliente y datos">
+                                🗑️
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mt-1">
+                        <span class="text-[10px] text-slate-400 block">Dir: ${cliente.direccion || 'N/D'}</span>
+                        ${htmlVentas}
+                    </div>
+                `;
+                contenedor.appendChild(card);
+            });
+        }
+
+        async function eliminarClienteCompleto(clienteId, fotoUrl, contratosUrls = '') {
+            if (!confirm('¿Estás seguro de eliminar este cliente y todos sus datos asociados (ventas, cuotas, fotos y contratos)?')) return;
+
+            try {
+                // 1. Borrar foto de cédula en Storage
+                if (fotoUrl) {
+                    const partesUrl = fotoUrl.split('/');
+                    const nombreArchivo = partesUrl[partesUrl.length - 1];
+                    await supabaseClient.storage.from('cedulas').remove([nombreArchivo]);
+                }
+
+                // 2. Borrar contratos PDF asociados en Storage
+                if (contratosUrls) {
+                    const listaContratos = contratosUrls.split(',').filter(Boolean);
+                    const archivosContratos = listaContratos.map(url => url.split('/').pop());
+                    if (archivosContratos.length > 0) {
+                        await supabaseClient.storage.from('contratos').remove(archivosContratos);
+                    }
+                }
+
+                // 3. Borrar cliente (CASCADE elimina ventas y cuotas)
+                const { error } = await supabaseClient
+                    .from('clientes')
+                    .delete()
+                    .eq('id', clienteId);
+
+                if (error) throw error;
+
+                alert('Cliente y datos asociados eliminados correctamente.');
+                buscarClienteFiltro();
+                actualizarContadorAprobaciones();
+
+            } catch (err) {
+                alert('Error al eliminar el cliente: ' + err.message);
+            }
+        }
+
+        function cerrarModalContrato() {
+            document.getElementById('modal-contrato').classList.add('hidden');
+            cambiarVista('lista');
+        }
+
+        function calcularCuota() {
+            const total = parseFloat(document.getElementById('precio_total').value) || 0;
+            const cuotas = parseInt(document.getElementById('cant_cuotas').value) || 1;
+            const valor = total / cuotas;
+            document.getElementById('valor_cuota').value = valor.toFixed(2);
+        }
+
+        async function cargarProductosEnSelect() {
+            const select = document.getElementById('producto_select');
+            select.innerHTML = '<option value="">Seleccione un producto...</option>';
+            const { data } = await supabaseClient.from('productos').select('id, modelo, precio_referencia').order('modelo');
+            catalogoProductos = data || [];
+            catalogoProductos.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.textContent = `${p.modelo} ($${p.precio_referencia})`;
+                select.appendChild(opt);
+            });
+        }
+
+        async function cargarGruposEnSelect() {
+            const select = document.getElementById('grupo_select');
+            select.innerHTML = '<option value="">Seleccione grupo activo...</option>';
+            const { data } = await supabaseClient.from('grupos').select('nombre_grupo, activo').eq('activo', true).order('nombre_grupo');
+            if(data && data.length > 0) {
+                data.forEach(g => {
+                    const opt = document.createElement('option');
+                    opt.value = g.nombre_grupo;
+                    opt.textContent = g.nombre_grupo;
+                    select.appendChild(opt);
+                });
+            } else {
+                const opt = document.createElement('option');
+                opt.value = "";
+                opt.textContent = "No hay grupos activos (Cree uno nuevo en Grupos)";
+                select.appendChild(opt);
+            }
+        }
+
+        function seleccionarProducto() {
+            const idSel = document.getElementById('producto_select').value;
+            const prod = catalogoProductos.find(p => p.id == idSel);
+            if (prod) {
+                document.getElementById('precio_total').value = prod.precio_referencia;
+                calcularCuota();
+            } else {
+                document.getElementById('precio_total').value = '';
+                document.getElementById('valor_cuota').value = '';
+            }
+        }
+
+        async function guardarGrupo(e) {
+            e.preventDefault();
+            const nombre = document.getElementById('nombre_nuevo_grupo').value.trim();
+            const { error } = await supabaseClient.from('grupos').insert([{ nombre_grupo: nombre, activo: true }]);
+            if (error) alert('Error: ' + error.message);
+            else {
+                alert('¡Grupo creado con éxito!');
+                document.getElementById('form-nuevo-grupo').reset();
+                cargarCatalogoGruposModal();
+            }
+        }
+
+        async function guardarProducto(e) {
+            e.preventDefault();
+            const modelo = document.getElementById('nuevo_modelo').value;
+            const precio = parseFloat(document.getElementById('nuevo_precio').value);
+            const { error } = await supabaseClient.from('productos').insert([{ modelo: modelo, precio_referencia: precio }]);
+            if (error) alert('Error: ' + error.message);
+            else {
+                alert('¡Producto guardado!');
+                document.getElementById('form-nuevo-producto').reset();
+                cargarCatalogoProductoModal();
+            }
+        }
+
+        async function cargarCatalogoGruposModal() {
+            const contenedor = document.getElementById('lista-grupos-modal');
+            contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Cargando...</p>';
+            const { data: grupos } = await supabaseClient.from('grupos').select('*').order('nombre_grupo');
+            const { data: ventas } = await supabaseClient.from('ventas').select('grupo');
+
+            if (!grupos || grupos.length === 0) {
+                contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">No hay grupos creados.</p>';
+                return;
+            }
+
+            contenedor.innerHTML = '';
+            grupos.forEach(g => {
+                const inscritos = ventas ? ventas.filter(v => v.grupo === g.nombre_grupo).length : 0;
+                if (inscritos >= 10 && g.activo) {
+                    supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', g.nombre_grupo).then();
+                    g.activo = false;
+                }
+                const item = document.createElement('div');
+                item.onclick = () => verUsuariosDeGrupo(g.nombre_grupo);
+                item.className = "flex justify-between items-center bg-slate-900 hover:bg-slate-950 border border-slate-700 hover:border-emerald-500/60 p-2.5 rounded-xl text-xs cursor-pointer transition";
+                item.innerHTML = `
+                    <div>
+                        <span class="font-bold text-white flex items-center gap-1.5">
+                            ${g.nombre_grupo} <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400"></i>
+                        </span>
+                        <p class="text-slate-400 text-[10px]">Inscritos: ${inscritos}/10 (Toca para ver)</p>
+                    </div>
+                    <span class="px-2 py-1 rounded font-semibold ${g.activo ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-rose-950 text-rose-400 border border-rose-800'}">
+                        ${g.activo ? 'Activo' : 'Cupo Lleno'}
+                    </span>
+                `;
+                contenedor.appendChild(item);
+            });
+            lucide.createIcons();
+        }
+
+        // --- NIVEL 1: VER USUARIOS INSCRITOS EN EL GRUPO ---
+        async function verUsuariosDeGrupo(nombreGrupo) {
+            document.getElementById('titulo-grupo-usuarios').innerText = nombreGrupo;
+            document.getElementById('subtitulo-grupo-usuarios').innerText = 'Consultando inscritos...';
+            const contenedor = document.getElementById('lista-usuarios-grupo');
+            contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Cargando participantes...</p>';
+            document.getElementById('modal-grupo-usuarios').classList.remove('hidden');
+
+            const { data, error } = await supabaseClient
+                .from('ventas')
+                .select(`
+                    id, grupo, numero_orden_entrega, precio_acordado, cantidad_cuotas, valor_cuota, frecuencia, fecha_inicio, estado, contrato_pdf,
+                    clientes ( id, nombre_completo, cedula, telefono_whatsapp, direccion, email, foto_cedula, fecha_registro ),
+                    productos ( modelo ),
+                    cuotas ( id, numero_cuota, monto_esperado, fecha_vencimiento, pagada, fecha_pago, metodo_pago, referencia_pago )
+                `)
+                .eq('grupo', nombreGrupo)
+                .order('numero_orden_entrega', { ascending: true });
+
+            if (error) {
+                contenedor.innerHTML = `<p class="text-center text-xs text-rose-400 py-4">Error: ${error.message}</p>`;
+                return;
+            }
+
+            ventasGrupoActual = data || [];
+            document.getElementById('subtitulo-grupo-usuarios').innerText = `${ventasGrupoActual.length} de 10 cupos ocupados`;
+
+            if (ventasGrupoActual.length === 0) {
+                contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-6">Aún no hay participantes inscritos en este grupo.</p>';
+                return;
+            }
+
+            contenedor.innerHTML = '';
+            ventasGrupoActual.forEach((venta, index) => {
+                const cliente = venta.clientes || {};
+                const prod = venta.productos ? venta.productos.modelo : 'N/D';
+                const totalCuotas = venta.cuotas ? venta.cuotas.length : venta.cantidad_cuotas;
+                const pagadas = venta.cuotas ? venta.cuotas.filter(c => c.pagada).length : 0;
+
+                const card = document.createElement('div');
+                card.onclick = () => abrirFichaParticipante(index);
+                card.className = "bg-slate-900 hover:bg-slate-950 border border-slate-700 hover:border-sky-500/60 p-3 rounded-xl flex justify-between items-center cursor-pointer transition";
+                card.innerHTML = `
+                    <div class="space-y-0.5">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-1.5 py-0.5 rounded text-[10px] font-bold">Orden #${venta.numero_orden_entrega}</span>
+                            <h4 class="font-bold text-white text-xs">${cliente.nombre_completo || 'Sin nombre'}</h4>
+                        </div>
+                        <p class="text-[11px] text-slate-400">C.I: ${cliente.cedula || 'N/D'} • ${prod}</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[11px] font-semibold text-sky-400 block">${pagadas}/${totalCuotas} cuotas</span>
+                        <span class="text-[10px] text-slate-500">Ver ficha →</span>
+                    </div>
+                `;
+                contenedor.appendChild(card);
+            });
+        }
+
+        function cerrarModalGrupoUsuarios() {
+            document.getElementById('modal-grupo-usuarios').classList.add('hidden');
+        }
+
+        // --- NIVEL 2: FICHA COMPLETA DEL PARTICIPANTE, FOTO CÉDULA Y CONTRATO PDF ---
+        function abrirFichaParticipante(indexVenta) {
+            const venta = ventasGrupoActual[indexVenta];
+            if (!venta) return;
+
+            const c = venta.clientes || {};
+            const prod = venta.productos ? venta.productos.modelo : 'N/D';
+            const cuotas = venta.cuotas || [];
+            const pagadas = cuotas.filter(q => q.pagada).length;
+            const pendientes = cuotas.length - pagadas;
+
+            const contenedor = document.getElementById('contenido-ficha-cliente');
+            
+            const bloqueFoto = c.foto_cedula
+                ? `<div class="bg-slate-900 border border-slate-700 p-2 rounded-xl space-y-1.5">
+                       <span class="text-[11px] font-semibold text-slate-300 block">Documento de Identidad (Cédula):</span>
+                       <a href="${c.foto_cedula}" target="_blank" title="Toca para ampliar imagen">
+                           <img src="${c.foto_cedula}" alt="Cédula de ${c.nombre_completo}" class="w-full max-h-48 object-contain rounded-lg border border-slate-800 bg-black">
+                       </a>
+                       <a href="${c.foto_cedula}" target="_blank" class="text-[10px] text-sky-400 hover:underline block text-center">🔍 Abrir foto en tamaño completo</a>
+                   </div>`
+                : `<div class="bg-slate-900/60 border border-dashed border-slate-700 p-3 rounded-xl text-center text-[11px] text-slate-500">
+                       Sin foto de cédula adjunta en el expediente.
+                   </div>`;
+
+            const bloqueContrato = venta.contrato_pdf
+                ? `<a href="${venta.contrato_pdf}" target="_blank" class="w-full bg-emerald-950/70 hover:bg-emerald-900/90 border border-emerald-700 text-emerald-300 font-bold py-2.5 rounded-xl transition flex items-center justify-center gap-2 text-xs">
+                       <i data-lucide="file-text" class="w-4 h-4"></i> Ver / Descargar Contrato PDF
+                   </a>`
+                : `<div class="bg-slate-900/60 border border-dashed border-slate-700 p-2.5 rounded-xl text-center text-[10px] text-slate-500">
+                       Contrato PDF no archivado en la nube para esta venta.
+                   </div>`;
+
+            contenedor.innerHTML = `
+                <div class="bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2">
+                    <div class="flex justify-between items-start border-b border-slate-800 pb-2">
+                        <div>
+                            <span class="text-[10px] uppercase tracking-wider text-emerald-400 font-bold">${venta.grupo} • Orden #${venta.numero_orden_entrega}</span>
+                            <h4 class="text-sm font-bold text-white mt-0.5">${c.nombre_completo || 'N/D'}</h4>
+                        </div>
+                        <a href="https://api.whatsapp.com/send?phone=${c.telefono_whatsapp}" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold">
+                            WhatsApp
+                        </a>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-[11px] pt-1">
+                        <div><span class="text-slate-400 block">Cédula:</span><strong class="text-slate-200">${c.cedula || 'N/D'}</strong></div>
+                        <div><span class="text-slate-400 block">Teléfono:</span><strong class="text-slate-200">${c.telefono_whatsapp || 'N/D'}</strong></div>
+                        <div class="col-span-2"><span class="text-slate-400 block">Correo Electrónico:</span><strong class="text-slate-200">${c.email || 'N/D'}</strong></div>
+                        <div class="col-span-2"><span class="text-slate-400 block">Dirección Física:</span><strong class="text-slate-200">${c.direccion || 'N/D'}</strong></div>
+                    </div>
+                </div>
+
+                ${bloqueFoto}
+                ${bloqueContrato}
+
+                <div class="bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-1.5 text-[11px]">
+                    <span class="font-bold text-slate-300 block border-b border-slate-800 pb-1">Resumen del Plan Adquirido</span>
+                    <div class="flex justify-between"><span class="text-slate-400">Equipo:</span><strong class="text-white">${prod}</strong></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Precio Total:</span><strong class="text-emerald-400">$${venta.precio_acordado}</strong></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Plan de Pago:</span><strong class="text-white">${venta.cantidad_cuotas} cuotas de $${venta.valor_cuota} (${venta.frecuencia})</strong></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Fecha de Inicio:</span><strong class="text-white">${venta.fecha_inicio}</strong></div>
+                </div>
+
+                <button onclick="abrirHistorialCuotasParticipante(${indexVenta})" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-xs">
+                    <i data-lucide="receipt" class="w-4 h-4"></i> Revisar Cuotas (${pagadas} Pagadas / ${pendientes} Pendientes)
+                </button>
+            `;
+
+            document.getElementById('modal-ficha-cliente').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function cerrarModalFichaCliente() {
+            document.getElementById('modal-ficha-cliente').classList.add('hidden');
+        }
+
+        // --- NIVEL 3: HISTORIAL DE CUOTAS PAGADAS (CON DETALLES) Y PENDIENTES ---
+        function abrirHistorialCuotasParticipante(indexVenta) {
+            const venta = ventasGrupoActual[indexVenta];
+            if (!venta) return;
+
+            const cliente = venta.clientes || {};
+            const cuotasOrdenadas = [...(venta.cuotas || [])].sort((a, b) => a.numero_cuota - b.numero_cuota);
+            const pagadas = cuotasOrdenadas.filter(c => c.pagada);
+            const pendientes = cuotasOrdenadas.filter(c => !c.pagada);
+
+            document.getElementById('subtitulo-historial-cuotas').innerText = `${cliente.nombre_completo} • ${venta.grupo} (Orden #${venta.numero_orden_entrega})`;
+            const contenedor = document.getElementById('contenido-historial-cuotas');
+
+            let htmlPagadas = '';
+            if (pagadas.length === 0) {
+                htmlPagadas = '<p class="text-slate-500 italic text-[11px] py-2">Aún no tiene cuotas pagadas.</p>';
+            } else {
+                pagadas.forEach(c => {
+                    const fechaPagoFormateada = c.fecha_pago
+                        ? new Date(c.fecha_pago).toLocaleString('es-VE', { dateStyle: 'medium', timeStyle: 'short' })
+                        : 'Fecha no registrada';
+
+                    htmlPagadas += `
+                        <div class="bg-emerald-950/30 border border-emerald-800/60 p-2.5 rounded-xl space-y-1.5">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-emerald-400">✅ Cuota N° ${c.numero_cuota}</span>
+                                <span class="font-bold text-white">$${c.monto_esperado}</span>
+                            </div>
+                            <div class="flex justify-between items-center text-[10px] text-slate-400">
+                                <span>Vencía: ${c.fecha_vencimiento}</span>
+                                <button onclick="toggleDetallePago('det-pago-${c.id}')" class="text-sky-400 hover:underline font-semibold">
+                                    Ver detalle del pago ▾
+                                </button>
+                            </div>
+                            <div id="det-pago-${c.id}" class="hidden bg-slate-950/90 border border-slate-800 p-2 rounded-lg text-[10px] text-slate-300 space-y-1 mt-1">
+                                <div><span class="text-slate-400">Registrado el:</span> <strong class="text-emerald-300">${fechaPagoFormateada}</strong></div>
+                                <div><span class="text-slate-400">Monto cancelado:</span> <strong>$${c.monto_esperado} USD</strong></div>
+                                <div><span class="text-slate-400">Método:</span> <strong>${c.metodo_pago || 'Manual'}</strong></div>
+                                ${c.referencia_pago ? `<div><span class="text-slate-400">Referencia:</span> <span class="font-mono text-amber-300">${c.referencia_pago}</span></div>` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            let htmlPendientes = '';
+            if (pendientes.length === 0) {
+                htmlPendientes = '<p class="text-emerald-400 font-semibold text-[11px] py-2">🎉 ¡Todas las cuotas están pagadas!</p>';
+            } else {
+                pendientes.forEach(c => {
+                    htmlPendientes += `
+                        <div class="bg-slate-900 border border-slate-700 p-2.5 rounded-xl flex justify-between items-center">
+                            <div>
+                                <span class="font-semibold text-amber-400 block">⏳ Cuota N° ${c.numero_cuota}</span>
+                                <span class="text-[10px] text-slate-400">Vence: ${c.fecha_vencimiento}</span>
+                            </div>
+                            <span class="font-bold text-white">$${c.monto_esperado}</span>
+                        </div>
+                    `;
+                });
+            }
+
+            contenedor.innerHTML = `
+                <div class="space-y-2">
+                    <h4 class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 border-b border-slate-700 pb-1">
+                        Cuotas Pagadas (${pagadas.length})
+                    </h4>
+                    ${htmlPagadas}
+                </div>
+
+                <div class="space-y-2 pt-2">
+                    <h4 class="text-[11px] font-bold uppercase tracking-wider text-amber-400 border-b border-slate-700 pb-1">
+                        Cuotas Pendientes (${pendientes.length})
+                    </h4>
+                    ${htmlPendientes}
+                </div>
+            `;
+
+            document.getElementById('modal-historial-cuotas').classList.remove('hidden');
+        }
+
+        function toggleDetallePago(idElemento) {
+            const el = document.getElementById(idElemento);
+            if (el) el.classList.toggle('hidden');
+        }
+
+        function cerrarModalHistorialCuotas() {
+            document.getElementById('modal-historial-cuotas').classList.add('hidden');
+        }
+
+        async function cargarCatalogoProductoModal() {
+            const contenedor = document.getElementById('lista-productos-modal');
+            contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Cargando...</p>';
+            const { data } = await supabaseClient.from('productos').select('modelo, precio_referencia').order('modelo');
+            if (!data || data.length === 0) {
+                contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Sin productos.</p>';
+                return;
+            }
+            contenedor.innerHTML = '';
+            data.forEach(p => {
+                const item = document.createElement('div');
+                item.className = "flex justify-between items-center bg-slate-900 border border-slate-700 p-2.5 rounded-xl text-xs";
+                item.innerHTML = `<span class="font-medium text-white">${p.modelo}</span><span class="text-emerald-400 font-bold">$${p.precio_referencia}</span>`;
+                contenedor.appendChild(item);
+            });
+        }
+
+        async function cargarCuotasPendientes() {
+            const contenedor = document.getElementById('lista-cuotas');
+            contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Buscando cobros...</p>';
+
+            const { data, error } = await supabaseClient
+                .from('cuotas')
+                .select(`
+                    id, numero_cuota, monto_esperado, fecha_vencimiento, pagada, estado_verificacion,
+                    ventas (
+                        grupo, numero_orden_entrega,
+                        clientes ( nombre_completo, telefono_whatsapp, cedula ),
+                        productos ( modelo )
+                    )
+                `)
+                .eq('pagada', false)
+                .order('fecha_vencimiento', { ascending: true })
+                .limit(30);
+
+            if (error) {
+                contenedor.innerHTML = `<p class="text-center text-xs text-red-400 py-4">Error: ${error.message}</p>`;
+                return;
+            }
+
+            document.getElementById('contador-pendientes').innerText = `${data.length} pendientes`;
+            if (data.length === 0) {
+                contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-8">¡Excelente! No hay cuotas pendientes.</p>';
+                return;
+            }
+
+            contenedor.innerHTML = '';
+            data.forEach(cuota => {
+                const venta = cuota.ventas;
+                const cliente = venta.clientes;
+                const producto = venta.productos;
+                const nombreGrupo = venta.grupo || 'General';
+                const enRevision = cuota.estado_verificacion === 'en_revision';
+
+                const tRec = `🔔 *IbotStore - Recordatorio de Cuota*\n\nHola *${cliente.nombre_completo}*, te recordamos tu cuota N° *${cuota.numero_cuota}* por *$${cuota.monto_esperado}* con vencimiento el *${cuota.fecha_vencimiento}*.\n¡Atentos a tu pago!`;
+                const tCon = `✅ *IbotStore - Pago Recibido*\n\nHola *${cliente.nombre_completo}*, confirmamos recibido el pago de tu cuota N° *${cuota.numero_cuota}* por *$${cuota.monto_esperado}*.\n¡Gracias por tu puntualidad!`;
+
+                const card = document.createElement('div');
+                card.className = "bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md space-y-2";
+                card.innerHTML = `
+                    <div class="flex justify-between items-center border-b border-slate-700/50 pb-2">
+                        <span class="text-xs bg-emerald-950/80 text-emerald-300 border border-emerald-800/60 px-2 py-0.5 rounded-md font-semibold flex items-center gap-1">
+                            <i data-lucide="layers" class="w-3 h-3"></i> ${nombreGrupo}
+                        </span>
+                        <span class="text-xs text-slate-400">Orden #${venta.numero_orden_entrega}</span>
+                    </div>
+                    <div class="flex justify-between items-start pt-1">
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs text-emerald-400 font-semibold">Cuota ${cuota.numero_cuota}</span>
+                                ${enRevision ? `<span class="text-[9px] bg-amber-950 text-amber-300 border border-amber-700 px-1.5 py-0.2 rounded font-bold">En Revisión</span>` : ''}
+                            </div>
+                            <h3 class="font-bold text-base text-white mt-0.5">${cliente.nombre_completo}</h3>
+                            <p class="text-xs text-slate-400">Cédula: ${cliente.cedula || 'N/D'} | Prod: ${producto ? producto.modelo : 'N/D'}</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-base font-bold text-white">$${cuota.monto_esperado}</span>
+                            <p class="text-xs text-slate-400 mt-0.5">Vence: ${cuota.fecha_vencimiento}</p>
+                        </div>
+                    </div>
+                    
+                    <button onclick="marcarPagada('${cuota.id}')" class="mt-2 w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1 shadow">
+                        <i data-lucide="check-circle" class="w-4 h-4"></i> Registrar Pago
+                    </button>
+
+                    <div class="grid grid-cols-2 gap-2 mt-2">
+                        <button onclick="enviarMensajeWhatsAppAPI('${cliente.telefono_whatsapp}', ${JSON.stringify(tRec)}, 'recordatorio_cuota')" class="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition cursor-pointer">
+                            <i data-lucide="message-circle" class="w-4 h-4 text-amber-400"></i> Recordar
+                        </button>
+                        <button onclick="enviarMensajeWhatsAppAPI('${cliente.telefono_whatsapp}', ${JSON.stringify(tCon)}, 'confirmacion_pago')" class="bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-800/60 text-emerald-300 py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition cursor-pointer">
+                            <i data-lucide="send" class="w-4 h-4 text-emerald-400"></i> Avisar Pago
+                        </button>
+                    </div>
+                `;
+                contenedor.appendChild(card);
+            });
+            lucide.createIcons();
+            actualizarContadorAprobaciones();
+        }
+
+        async function guardarVenta(e) {
+            e.preventDefault();
+            
+            const btnSubmit = e.target.querySelector('button[type="submit"]');
+            const textoOriginalBtn = btnSubmit.innerHTML;
+            btnSubmit.disabled = true;
+            btnSubmit.innerHTML = 'Guardando, archivando PDF y enviando...';
+
+            const grupoSeleccionado = document.getElementById('grupo_select').value;
+            const n_orden = document.getElementById('n_orden').value;
+            const nombre = document.getElementById('cliente_nombre').value.trim();
+            const cedula = document.getElementById('cliente_cedula').value.trim();
+            const telefono = document.getElementById('cliente_tel').value.trim();
+            const direccion = document.getElementById('cliente_direccion').value.trim();
+            const email = document.getElementById('cliente_email').value.trim();
+            
+            const inputFile = document.getElementById('cliente_foto_file');
+            const productoId = document.getElementById('producto_select').value;
+            const precioTotal = parseFloat(document.getElementById('precio_total').value);
+            const cantCuotas = parseInt(document.getElementById('cant_cuotas').value);
+            const valorCuota = parseFloat(document.getElementById('valor_cuota').value);
+            const frecuencia = document.getElementById('frecuencia').value;
+            const fechaInicio = document.getElementById('fecha_inicio').value;
+
+            if (!grupoSeleccionado) {
+                alert('Debe seleccionar un grupo activo.');
+                btnSubmit.disabled = false;
+                btnSubmit.innerHTML = textoOriginalBtn;
+                return;
+            }
+
+            try {
+                const { data: ventasActuales } = await supabaseClient.from('ventas').select('id').eq('grupo', grupoSeleccionado);
+                const totalInscritos = ventasActuales ? ventasActuales.length : 0;
+
+                if (totalInscritos >= 10) {
+                    alert('Este grupo ya alcanzó su cupo máximo de 10 personas y ha sido cerrado.');
+                    cargarGruposEnSelect();
+                    return;
+                }
+
+                let fotoUrl = '';
+                if (inputFile.files && inputFile.files[0]) {
+                    const archivo = inputFile.files[0];
+                    
+                    // Limpiar la cédula para usarla como nombre de archivo exacto
+                    const cedulaLimpia = String(cedula).replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+                    const extension = archivo.name.split('.').pop() || 'jpg';
+                    const nombreArchivo = `${cedulaLimpia}.${extension}`;
+
+                    const { error: uploadError } = await supabaseClient.storage
+                        .from('cedulas')
+                        .upload(nombreArchivo, archivo, { upsert: true });
+
+                    if (uploadError) {
+                        alert('Error al subir la foto de la cédula: ' + uploadError.message);
+                        return;
+                    }
+                    const { data: publicURL } = supabaseClient.storage.from('cedulas').getPublicUrl(nombreArchivo);
+                    fotoUrl = publicURL.publicUrl;
+                }
+
+                // 1. Insertar Cliente
+                const { data: clienteData, error: errCliente } = await supabaseClient
+                    .from('clientes')
+                    .insert([{ 
+                        nombre_completo: nombre, 
+                        cedula: cedula,
+                        telefono_whatsapp: telefono,
+                        direccion: direccion,
+                        email: email,
+                        foto_cedula: fotoUrl
+                    }])
+                    .select()
+                    .single();
+                if (errCliente) throw errCliente;
+
+                // 2. Insertar Venta
+                const { data: ventaData, error: errVenta } = await supabaseClient
+                    .from('ventas')
+                    .insert([{
+                        grupo: grupoSeleccionado,
+                        numero_orden_entrega: n_orden,
+                        cliente_id: clienteData.id,
+                        producto_id: productoId,
+                        precio_acordado: precioTotal,
+                        cantidad_cuotas: cantCuotas,
+                        valor_cuota: valorCuota,
+                        frecuencia: frecuencia,
+                        fecha_inicio: fechaInicio,
+                        estado: 'activa'
+                    }])
+                    .select()
+                    .single();
+                if (errVenta) throw errVenta;
+
+                // 3. Generar cuotas automáticamente
+                let cuotasRows = [];
+                let fechaBase = new Date(fechaInicio + 'T00:00:00');
+                
+                for (let i = 1; i <= cantCuotas; i++) {
+                    let fechaVenc = new Date(fechaBase);
+                    if (frecuencia.toLowerCase().includes('quincenal')) {
+                        fechaVenc.setDate(fechaBase.getDate() + (15 * (i - 1)));
+                    } else if (frecuencia.toLowerCase().includes('mensual')) {
+                        fechaVenc.setMonth(fechaBase.getMonth() + (i - 1));
+                    } else {
+                        fechaVenc.setDate(fechaBase.getDate() + (7 * (i - 1)));
+                    }
+
+                    cuotasRows.push({
+                        venta_id: ventaData.id,
+                        numero_cuota: i,
+                        monto_esperado: valorCuota,
+                        fecha_vencimiento: fechaVenc.toISOString().split('T')[0],
+                        pagada: false
+                    });
+                }
+
+                await supabaseClient.from('cuotas').insert(cuotasRows);
+
+                if (totalInscritos + 1 >= 10) {
+                    await supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', grupoSeleccionado);
+                }
+
+                const prodObj = catalogoProductos.find(p => p.id == productoId);
+                const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
+
+                // 4. Generar el PDF nativo con jsPDF puro
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait' });
+
+                const margenIzq = 18;
+                const anchoTexto = 180;
+                let y = 20;
+
+                function agregarParrafo(texto, negritaInicio = "", espacioExtra = 4) {
+                    doc.setFont("times", "normal");
+                    doc.setFontSize(10);
+                    const textoCompleto = negritaInicio ? `${negritaInicio} ${texto}` : texto;
+                    const lineas = doc.splitTextToSize(textoCompleto, anchoTexto);
+                    
+                    if (y + (lineas.length * 4.5) > 260) {
+                        doc.addPage();
+                        y = 20;
+                    }
+                    doc.text(lineas, margenIzq, y, { align: "justify", maxWidth: anchoTexto });
+                    y += (lineas.length * 4.5) + espacioExtra;
+                }
+
+                // Título
+                doc.setFont("times", "bold");
+                doc.setFontSize(13);
+                doc.text("CONTRATO DE COMPRA PROGRAMADA", 108, y, { align: "center" });
+                y += 3;
+                doc.setLineWidth(0.4);
+                doc.line(margenIzq, y, margenIzq + anchoTexto, y);
+                y += 7;
+
+                // Cláusulas del contrato
+                agregarParrafo(`Entre los ciudadanos: FREDDALY NOEMI BETSABE AGUILAR LOPEZ titular de la Cédula de Identidad V- 29.660.089, mayor de edad, de nacionalidad venezolana, domiciliado En Urb. Las Riberas, Carretera Nacional San Juan La Villa, Calle Paragüitas No.57, Municipio Zamora, Estado Aragua, Venezuela, civilmente hábil, quien en lo sucesivo y a los efectos de este contrato se denominará EL ACREEDOR, por una parte, y por la otra ${nombre}, titular de la Cédula de Identidad ${cedula}, mayor de edad, de nacionalidad venezolana, domiciliado(a) en: ${direccion}, civilmente hábil, quien a los mismos efectos del presente contrato se denominará EL(LA) DEUDOR(A), deciden celebrar el presente contrato de COMPRA PROGRAMADA, que se regirá bajo las siguientes cláusulas:`);
+
+                agregarParrafo(`EL ACREEDOR ofrece en venta un Equipo de Telefonía Móvil Celular Marca/Modelo: ${nombreModelo}; de segunda mano totalmente funcional y operativo, en excelentes condiciones de apariencia a EL(LA) DEUDOR(A) bajo la figura de COMPRA PROGRAMADA.`, "CLAUSULA PRIMERA: Objeto del Contrato:");
+                agregarParrafo(`EL(LA) DEUDOR(A) pagará de manera ${frecuencia} y consecutiva, durante un período de ${cantCuotas} cuotas cada una de US$${valorCuota}; hasta completar un total de US$${precioTotal}, sin menoscabo de lo establecido en el ORDINAL B de la CLAUSULA DECIMA del presente contrato.`, "CLAUSULA SEGUNDA: Términos de Pago:");
+                agregarParrafo(`EL ACREEDOR realizará las adjudicaciones de fecha de entrega a su total discreción dentro del período estipulado de pago de las cuotas consecutivas.`, "CLÁUSULA TERCERA: De la Adjudicación:");
+                agregarParrafo(`En la fecha designada en la cláusula anterior, se hará entrega del equipo descrito en la Cláusula Primera a EL(LA) DEUDOR(A), el cual recibirá bajo la figura de venta bajo reserva de dominio, imputándose las cuotas pagadas como saldo inicial, y fijándose las cuotas restantes como saldo pendiente bajo las condiciones arriba descritas. EL(LA) DEUDOR(A) podrá seleccionar el color de su preferencia de los que se encuentren disponibles al momento de la entrega.`, "CLÁUSULA CUARTA: De la Entrega:");
+                agregarParrafo(`Ambas partes convienen que el incumplimiento de cualquiera de los pagos por parte de EL(LA) DEUDOR(A), faculta a EL ACREEDOR a considerar resuelto el contrato de pleno derecho e, igualmente, se autoriza a EL ACREEDOR a (en caso que se haya materializado la entrega) recuperar la posesión del objeto de este contrato, sin aviso, notificaciones o trámites de ninguna naturaleza. En este caso, las cuotas pagadas por parte de EL(LA) DEUDOR(A), dada la naturaleza propia del bien vendido, quedarán a favor de EL ACREEDOR, como indemnización y/o compensación por el uso y disfrute del mismo.`, "CLÁUSULA QUINTA:");
+                agregarParrafo(`Los pagos de las cuotas se realizarán en efectivo en divisas de los EEUU de Norteamérica en las fechas previstas en la CLAUSULA SEGUNDA del presente contrato. EL ACREEDOR emitirá un recibo a los efectos indicando: Nombre y Número de Cédula de EL(LA) DEUDOR(A), fecha, número de cuota y monto en números y en letras, y lo firmará como constancia de haberlo recibido a su entera satisfacción.`, "CLÁUSULA SEXTA: Forma De Pago:");
+                agregarParrafo(`Al recibir el pago de la última cuota, EL ACREEDOR queda obligado a entregar factura o nota de entrega a beneficio de EL(LA) DEUDOR(A) sin que medie solicitud del interesado.`, "CLÁUSULA SÉPTIMA:");
+                agregarParrafo(`El ACREEDOR hará entrega de un Equipo Usado con una garantía de 85 días continuos a partir de la fecha de su entrega. En caso de reclamos, EL(LA) DEUDOR(A) consignará el equipo a EL ACREEDOR con descripción por escrito.`, "CLÁUSULA OCTAVA: Garantía:");
+                agregarParrafo(`En caso que EL(LA) DEUDOR(A) hubiese recibido el bien y el mismo sufriese daños o pérdida por causas de fuerza mayor o caso fortuito (robo, hurto, siniestros, etc.), el mismo se obliga a seguir pagando los montos adeudados hasta la culminación de los compromisos adquiridos.`, "CLÁUSULA NOVENA:");
+                agregarParrafo(`En caso de variaciones en las listas de precios oficiales por parte de distribuidores, implicará un ajuste en el valor final que deberá pagar EL(LA) DEUDOR(A) prorrateado en las cuotas pendientes.`, "CLAUSULA DECIMA: Fuerza Mayor:");
+                agregarParrafo(`Domicilio en Villa de Cura, Estado Aragua. Notificaciones electrónicas. EL(LA) DEUDOR(A): WhatsApp ${telefono} / Correo: ${email || 'N/D'}. EL ACREEDOR: WhatsApp 58-424-3752291 / Correo: lopeznoemi1219@gmail.com.`, "CLAUSULA DECIMOPRIMERA: Notificaciones:");
+                agregarParrafo(`Se elige como fecha de inicio de pago de las cuotas el ${fechaInicio}.`, "CLAUSULA DECIMOSEGUNDA:", 5);
+                agregarParrafo(`Se emiten dos ejemplares de un mismo tenor. Firman Conformes:`, "", 12);
+
+                if (y + 22 > 265) {
+                    doc.addPage();
+                    y = 30;
+                }
+                doc.setFont("times", "bold");
+                doc.setFontSize(9.5);
+                doc.line(22, y, 92, y);
+                doc.line(122, y, 192, y);
+                y += 5;
+                doc.text("EL ACREEDOR", 57, y, { align: "center" });
+                doc.text("EL(LA) DEUDOR(A)", 157, y, { align: "center" });
+                y += 4;
+                doc.setFont("times", "normal");
+                doc.setFontSize(9);
+                doc.text("FREDDALY NOEMI BETSABE AGUILAR LOPEZ", 57, y, { align: "center" });
+                doc.text(`${nombre} (${cedula})`, 157, y, { align: "center" });
+
+                const pdfBase64Limpio = doc.output('datauristring').split(',')[1];
+                const pdfBlob = doc.output('blob');
+
+                // 5. Subir el PDF al bucket 'contratos' en Supabase Storage y guardar URL en 'ventas'
+                try {
+                    const nombreArchivoPdf = `${Date.now()}_Contrato_${nombre.replace(/\s+/g, '_')}.pdf`;
+                    const { error: errUploadPdf } = await supabaseClient.storage
+                        .from('contratos')
+                        .upload(nombreArchivoPdf, pdfBlob, { contentType: 'application/pdf' });
+
+                    if (!errUploadPdf) {
+                        const { data: urlPdfData } = supabaseClient.storage
+                            .from('contratos')
+                            .getPublicUrl(nombreArchivoPdf);
+
+                        if (urlPdfData?.publicUrl) {
+                            await supabaseClient
+                                .from('ventas')
+                                .update({ contrato_pdf: urlPdfData.publicUrl })
+                                .eq('id', ventaData.id);
+                        }
+                    } else {
+                        console.warn('No se pudo archivar el PDF en Supabase Storage:', errUploadPdf.message);
+                    }
+                } catch (storageErr) {
+                    console.warn('Aviso al guardar copia en Storage:', storageErr);
+                }
+
+                // 6. Mensaje de Bienvenida exacto
+                const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
+
+                const proxyUrl = 'https://nqjjnirfgnjrvrkswwqh.supabase.co/functions/v1/evolution-proxy';
+
+                // 7. Enviar Mensaje de Bienvenida por WhatsApp
+                await fetch(proxyUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'sendText',
+                        number: telefono,
+                        text: mensajeBienvenida
+                    })
+                });
+
+                // 8. Enviar PDF por WhatsApp vía Evolution API
+                const resPdf = await fetch(proxyUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'sendMedia',
+                        number: telefono,
+                        media: pdfBase64Limpio,
+                        fileName: `Contrato_IbotStore_${nombre.replace(/\s+/g, '_')}.pdf`,
+                        caption: `📄 Contrato Oficial de Compra Programada - ${nombre}`
+                    })
+                });
+
+                if (resPdf.ok) {
+                    alert('✅ Venta guardada. Contrato archivado en la nube y enviado por WhatsApp.');
+                } else {
+                    alert('⚠️ Venta guardada y archivada, pero hubo un problema enviando el PDF por WhatsApp.');
+                }
+
+                // Limpiar formulario y volver a la lista
+                document.getElementById('form-venta').reset();
+                document.getElementById('fecha_inicio').valueAsDate = new Date();
+                cambiarVista('lista');
+
+            } catch (error) {
+                alert('Error al guardar la venta: ' + error.message);
+            } finally {
+                btnSubmit.disabled = false;
+                btnSubmit.innerHTML = textoOriginalBtn;
+            }
+        }
+
+        function copiarContrato() {
+            const txt = document.getElementById('texto_bienvenida').value + "\n\n" + document.getElementById('texto_contrato').value;
+            navigator.clipboard.writeText(txt);
+            alert('¡Mensaje y detalles copiados al portapapeles!');
+        }
+
+        async function enviarWhatsAppContrato() {
+            const mensaje = document.getElementById('texto_bienvenida').value;
+            if (window.ultimoTelefonoContrato && mensaje) {
+                await enviarMensajeWhatsAppAPI(window.ultimoTelefonoContrato, mensaje, 'bienvenida_contrato');
+            } else if (window.linkWhatsAppGlobal) {
+                window.open(window.linkWhatsAppGlobal, '_blank');
+            }
+        }
+
+        async function marcarPagada(cuotaId) {
+            if(!confirm('¿Confirmas que recibiste el pago de esta cuota?')) return;
+            const { error } = await supabaseClient
+                .from('cuotas')
+                .update({
+                    pagada: true,
+                    fecha_pago: new Date().toISOString(),
+                    estado_verificacion: 'aprobado_manual'
+                })
+                .eq('id', cuotaId);
+            if(error) alert('Error: ' + error.message);
+            else cargarCuotasPendientes();
+        }
+
+        window.onload = () => {
+            cargarCuotasPendientes();
+            cargarVersionGit();
+            inicializarConfigWhatsApp();
+            actualizarContadorAprobaciones();
+        };
+    </script>
 </body>
 </html>
