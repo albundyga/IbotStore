@@ -5,13 +5,11 @@ export function abrirModalBuscador() {
     const modal = document.getElementById('modal-buscador-clientes');
     if (modal) {
         modal.classList.remove('hidden');
-        // Enfocar automáticamente el campo de búsqueda si existe
         const inputBusqueda = document.getElementById('input-buscar-cliente');
         if (inputBusqueda) {
             inputBusqueda.value = '';
             inputBusqueda.focus();
         }
-        // Cargar lista inicial completa
         buscarClienteFiltro();
     } else {
         console.warn('No se encontró el elemento #modal-buscador-clientes en el DOM.');
@@ -39,7 +37,6 @@ export function buscarClienteFiltro() {
 
     const textoFiltro = inputBusqueda ? inputBusqueda.value.trim() : '';
 
-    // Consultar clientes en Supabase aplicando un filtro por nombre o cédula si se escribió algo
     let query = supabaseClient.from('clientes').select('*').order('nombre', { ascending: true });
 
     if (textoFiltro) {
@@ -98,7 +95,7 @@ export async function eliminarClienteCompleto(clienteId) {
         if (error) throw error;
 
         alert('Cliente eliminado exitosamente.');
-        buscarClienteFiltro(); // Actualizar la lista en pantalla
+        buscarClienteFiltro();
     } catch (err) {
         console.error('Error al eliminar el cliente:', err);
         alert('No se pudo eliminar el cliente. Verifique si tiene ventas activas asociadas.');

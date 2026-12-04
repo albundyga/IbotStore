@@ -74,7 +74,7 @@ export async function enviarMensajeWhatsAppAPI(telefono, mensaje, tipo = 'genera
         return true;
     } catch (e) {
         console.error('Error al enviar mensaje de WhatsApp:', e);
-        // Fallback alternativo usando enlace directo web si la API falla
+        // Fallback alternativo usando enlace directo web si la API falla//
         const urlWeb = `https://api.whatsapp.com/send?phone=${telefono}&text=${encodeURIComponent(mensaje)}`;
         window.open(urlWeb, '_blank');
         return false;
