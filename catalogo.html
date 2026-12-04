@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IbotStore - Catálogo y Vitrina Digital</title>
+    <!-- Tailwind CSS para diseño moderno -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- SDK de Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Iconos Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen pb-20">
+
+    <!-- Header / Barra Superior con Logo Ancho y Enlace al Sistema -->
+    <header class="bg-slate-800 border-b border-slate-700 px-4 py-3 sticky top-0 z-50 flex justify-between items-center shadow-md">
+        <div class="flex items-center w-1/4 min-w-[110px]">
+            <img src="logo.png" alt="IbotStore Logo" class="w-full max-w-[160px] h-auto rounded-lg object-contain bg-slate-900/50 p-1 border border-slate-700">
+        </div>
+        <div>
+            <a href="index.html" class="bg-slate-900 hover:bg-slate-950 text-emerald-400 px-3 py-1.5 rounded-lg border border-slate-700 font-medium text-xs shadow-inner transition flex items-center gap-1.5">
+                <i data-lucide="lock" class="w-3.5 h-3.5"></i> Panel Admin
+            </a>
+        </div>
+    </header>
+
+    <!-- Contenido Principal: Vitrina de Productos -->
+    <main class="max-w-5xl mx-auto p-4 md:p-6 space-y-6">
+        <div class="text-center space-y-2 py-4">
+            <h1 class="text-xl md:text-2xl font-bold text-white">Catálogo de Equipos y Financiamiento</h1>
+            <p class="text-xs md:text-sm text-slate-400 max-w-lg mx-auto">Explora nuestros productos disponibles y adquiere tu equipo bajo cómodas cuotas programadas.</p>
+        </div>
+
+        <!-- Grid de Productos -->
+        <div id="grid-catalogo" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            <div class="col-span-full text-center py-12 bg-slate-800 border border-slate-700 rounded-2xl">
+                <p class="text-xs text-slate-400">Cargando catálogo desde la base de datos...</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Script de Conexión y Renderizado del Catálogo -->
+    <script type="module">
+        import { supabaseClient } from './js/supabaseClient.js';
+
+        async function cargarCatalogoPublico() {
+            const contenedor = document.getElementById('grid-catalogo');
+
+            const { data: productos, error } = await supabaseClient
+                .from('productos')
+                .select('*')
+                .order('modelo');
+
+            if (error) {
+                contenedor.innerHTML = `<div class="col-span-full text-center py-8 text-rose-400 text-xs">Error al cargar el catálogo: ${error.message}</div>`;
+                return;
+            }
+
+            if (!productos || productos.length === 0) {
+                contenedor.innerHTML = `<div class="col-span-full text-center py-8 text-slate-500 text-xs">No hay productos disponibles en este momento.</div>`;
+                return;
+            }
+
+            contenedor.innerHTML = '';
+            productos.forEach(p => {
+                const precio = parseFloat(p.precio_referencia) || 0;
+                // Referencia estimada a 10 cuotas (estándar de tus tandas)
+                const cuotaSugerida = (precio / 10).toFixed(2);
+
+                const card = document.createElement('div');
+                card.className = "bg-slate-800 border border-slate-700/60 rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between hover:border-emerald-500/50 transition group";
+                card.innerHTML = `
+                    <div>
+                        <div class="h-44 bg-slate-900 flex items-center justify-center relative overflow-hidden">
+                            ${p.imagen_url ? `<img src="${p.imagen_url}" alt="${p.modelo}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">` : '<i data-lucide="package" class="w-12 h-12 text-slate-600"></i>'}
+                            <span class="absolute top-2.5 right-2.5 bg-emerald-950/90 text-emerald-400 border border-emerald-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow">
+                                Disponible
+                            </span>
+                        </div>
+                        <div class="p-4 space-y-2">
+                            <h3 class="font-bold text-sm text-white">${p.modelo}</h3>
+                            <p class="text-[11px] text-slate-400 line-clamp-2">${p.descripcion || 'Equipo en excelente estado con garantía de funcionamiento.'}</p>
+                            
+                            <div class="pt-3 border-t border-slate-700/60 flex justify-between items-center">
+                                <div>
+                                    <span class="text-[9px] uppercase tracking-wider text-slate-400 block font-semibold">Precio Total</span>
+                                    <strong class="text-emerald-400 text-base font-bold">$${precio.toFixed(2)}</strong>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-[9px] uppercase tracking-wider text-slate-400 block font-semibold">Ref. Cuota (x10)</span>
+                                    <strong class="text-slate-200 text-xs font-bold">~$${cuotaSugerida}</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-4 pt-0">
+                        <button onclick="seleccionarProductoCatalogo('${p.id}', '${encodeURIComponent(p.modelo)}', ${precio})" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow">
+                            <i data-lucide="shopping-bag" class="w-4 h-4"></i> Inscribirme en este Producto
+                        </button>
+                    </div>
+                `;
+                contenedor.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        window.seleccionarProductoCatalogo = (id, modelo, precio) => {
+            // Redirige al portal del cliente o formulario de registro pasando los datos del producto seleccionado
+            window.location.href = `cliente.html?producto_id=${id}&modelo=${modelo}&precio=${precio}`;
+        };
+
+        window.onload = () => {
+            cargarCatalogoPublico();
+            lucide.createIcons();
+        };
+    </script>
+</body>
+</html>
