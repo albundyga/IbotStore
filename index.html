@@ -19,17 +19,34 @@
 
     <!-- Script Principal como Módulo -->
     <script type="module">
-        import { verificarEstadoWhatsApp, enviarMensajeWhatsAppAPI } from './js/whatsapp.js';;
-        
-        // Exponer funciones necesarias globalmente si se llaman desde los botones "onclick" del HTML
-        window.enviarMensajeWhatsAppAPI = enviarMensajeWhatsAppAPI;
-        window.verificarEstadoWhatsApp = verificarEstadoWhatsApp;
+    import { verificarEstadoWhatsApp, enviarMensajeWhatsAppAPI } from './js/whatsapp.js';
+    import { abrirModalAprobaciones, cerrarModalAprobaciones, aprobarPagoManual, rechazarPagoManual } from './js/pagos.js';
+    import { abrirModalBuscador, cerrarModalBuscador, buscarClienteFiltro, eliminarClienteCompleto } from './js/clientes.js';
+    import { cambiarVista, calcularCuota, seleccionarProducto, guardarVenta, cargarCuotasPendientes, marcarPagada, cargarVersionGit } from './js/app.js';
 
-        window.onload = () => {
-            // cargarCuotasPendientes();
-            inicializarConfigWhatsApp();
-            lucide.createIcons();
-        };
-    </script>
+    // Exponer funciones necesarias para los botones onclick del HTML
+    window.cambiarVista = cambiarVista;
+    window.calcularCuota = calcularCuota;
+    window.seleccionarProducto = seleccionarProducto;
+    window.guardarVenta = guardarVenta;
+    window.marcarPagada = marcarPagada;
+    window.abrirModalAprobaciones = abrirModalAprobaciones;
+    window.cerrarModalAprobaciones = cerrarModalAprobaciones;
+    window.aprobarPagoManual = aprobarPagoManual;
+    window.rechazarPagoManual = rechazarPagoManual;
+    window.abrirModalBuscador = abrirModalBuscador;
+    window.cerrarModalBuscador = cerrarModalBuscador;
+    window.buscarClienteFiltro = buscarClienteFiltro;
+    window.eliminarClienteCompleto = eliminarClienteCompleto;
+    window.verificarEstadoWhatsApp = verificarEstadoWhatsApp;
+    window.enviarMensajeWhatsAppAPI = enviarMensajeWhatsAppAPI;
+
+    window.onload = () => {
+        cargarCuotasPendientes();
+        cargarVersionGit();
+        verificarEstadoWhatsApp();
+        lucide.createIcons();
+    };
+</script>
 </body>
 </html>
