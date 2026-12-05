@@ -149,5 +149,12 @@ export function cerrarFichaProducto() {
 }
 
 export function seleccionarProductoCatalogo(id, modelo, precio) {
-    window.location.href = `index.html?producto_id=${id}&modelo=${encodeURIComponent(modelo)}&precio=${precio}`;
+    // 1. Intentar encontrar el selector de productos dentro del modal o formulario de ventas
+    const selectProducto = document.getElementById('producto_select') || document.querySelector('select[name="producto"]');
+    
+    if (selectProducto) {
+        selectProducto.value = id;
+        // Disparar evento change por si la interfaz tiene listeners asociados
+        selectProducto.dispatchEvent(new Event('change'));
+    }
 }
