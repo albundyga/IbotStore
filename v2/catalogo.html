@@ -90,5 +90,66 @@
             </div>
         </div>
     </div>
+    <!-- MODAL PÚBLICO DE INSCRIPCIÓN DE CLIENTE -->
+    <div id="modal-inscripcion-cliente" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-slate-800 border border-slate-700 p-6 rounded-2xl w-full max-w-lg space-y-4 shadow-2xl my-8">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <div>
+                    <h3 class="font-bold text-base text-white">Solicitud de Inscripción</h3>
+                    <p class="text-[11px] text-emerald-400">Estás a un paso de apartar tu equipo con IbotStore</p>
+                </div>
+                <button onclick="cerrarInscripcionCliente()" class="text-slate-400 hover:text-white bg-slate-900 p-1.5 rounded-lg border border-slate-700 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="form-inscripcion-cliente" onsubmit="enviarInscripcionCliente(event)" class="space-y-3.5 text-xs">
+                <!-- Producto Seleccionado (Bloque informativo) -->
+                <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700 space-y-1">
+                    <span class="text-[9px] uppercase tracking-wider text-slate-400 font-semibold block">Producto Seleccionado</span>
+                    <div id="inscripcion-modelo-txt" class="font-bold text-sm text-white">Modelo del equipo</div>
+                    <input type="hidden" id="inscripcion-producto-id">
+                    <div class="flex justify-between items-center pt-1 border-t border-slate-800 text-[11px]">
+                        <span class="text-slate-400">Precio Referencia:</span>
+                        <strong id="inscripcion-precio-txt" class="text-emerald-400 font-bold">$0.00</strong>
+                        <input type="hidden" id="inscripcion-precio-val">
+                    </div>
+                </div>
+
+                <!-- Datos del Cliente -->
+                <div class="space-y-1">
+                    <label class="font-semibold text-slate-300">Nombre Completo <span class="text-rose-400">*</span></label>
+                    <input type="text" id="cli-nombre" required placeholder="Tu Nombre y Apellido" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="font-semibold text-slate-300">Cédula de Identidad <span class="text-rose-400">*</span></label>
+                        <input type="text" id="cli-cedula" required placeholder="V-12345678" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="font-semibold text-slate-300">WhatsApp <span class="text-rose-400">*</span></label>
+                        <input type="text" id="cli-telefono" required placeholder="584141234567" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="font-semibold text-slate-300">Dirección de Domicilio <span class="text-rose-400">*</span></label>
+                    <textarea id="cli-direccion" required rows="2" placeholder="Urbanización, Calle, Casa/Apto, Ciudad" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500 resize-none"></textarea>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="font-semibold text-slate-300">Correo Electrónico</label>
+                    <input type="email" id="cli-email" placeholder="cliente@correo.com" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <div class="pt-2">
+                    <button type="submit" id="btn-enviar-inscripcion" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow cursor-pointer">
+                        <i data-lucide="send" class="w-4 h-4"></i> Enviar Solicitud de Inscripción
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 </body>
 </html>

@@ -122,7 +122,6 @@ export async function abrirFichaProducto(productoId) {
 
     if (clavesSpecs.length > 0) {
         clavesSpecs.forEach(clave => {
-            // Limpiar números de superíndice residuales de Apple (ej. "Capacidad1" -> "Capacidad")
             const claveLimpia = clave.replace(/\d+$/, '');
             const row = document.createElement('div');
             row.className = "py-2 border-b border-slate-700/60 text-xs space-y-0.5";
@@ -149,6 +148,97 @@ export function cerrarFichaProducto() {
 }
 
 export function seleccionarProductoCatalogo(id, modelo, precio) {
-    // Redirigir directamente al index.html del panel con los parámetros del producto seleccionado
-    window.location.href = `index.html?producto_id=${encodeURIComponent(id)}&modelo=${encodeURIComponent(modelo)}&precio=${precio}`;
+    // 1. Rellenar los datos del producto seleccionado en el modal del cliente
+    document.getElementById('inscripcion-producto-id').value = id;
+    document.getElementById('inscripcion-modelo-txt').innerText = decodeURIComponent(modelo);
+    document.getElementById('inscripcion-precio-txt').innerText = `$${parseFloat(precio).toFixed(2)}`;
+    document.getElementById('inscripcion-precio-val').value = precio;
+
+    // 2. Cerrar el modal de ficha técnica si se encontraba abierto
+    const modalFicha = document.getElementById('modal-ficha-producto');
+    if (modalFicha) modalFicha.classList.add('hidden');
+
+    // 3. Mostrar directamente el modal de inscripción en la misma página pública
+    const modalInscripcion = document.getElementById('modal-inscripcion-cliente');
+    if (modalInscripcion) modalInscripcion.classList.remove('hidden');
+
+    if (window.lucide) window.lucide.createIcons();
+}
+
+export function cerrarInscripcionCliente() {
+    const modal = document.getElementById('modal-inscripcion-cliente');
+    if (modal) modal.classList.add('hidden');
+}
+
+export async function enviarInscripcionCliente(event) {
+    event.preventDefault();
+
+    const btn = document.getElementById('btn-enviar-inscripcion');
+    const textoOriginal = btn.innerHTML;
+    btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Registrando solicitud...`;
+    btn.disabled = true;
+
+    try {
+        const productoId = document.getElementById('inscripcion-producto-id').value;
+        const modeloNombre = document.getElementById('inscripcion-modelo-txt').innerText;
+        const precioTotal = parseFloat(document.getElementById('inscripcion-precio-val').value) || 0;
+        
+        const nombre = document.getElementById('cli-nombre').value.trim();
+        const cedula = document.getElementById('cli-cedula').value.trim();
+        const telefono = document.getElementById('cli-telefono').value.trim();
+        const direccion = document.getElementById('cli-direccion').value.trim();
+        const email = document.getElementById('cli-email').value.trim();
+
+        // 1. Verificar o registrar al cliente en la tabla 'clientes'
+        let clienteId = null;
+        const { data: clienteExistente } = await supabaseClient
+            .from('clientes')
+            .select('id')
+            .eq('cedula', cedula)
+            .maybeSingle();
+
+        if (clienteExistente) {
+            clienteId = clienteExistente.id;
+            await supabaseClient.from('clientes').update({ nombre, telefono, direccion, email }).eq('id', clienteId);
+        } else {
+            const { data: nuevoCliente, error: errCliente } = await supabaseClient
+                .from('clientes')
+                .insert([{ nombre, cedula, telefono, direccion, email }])
+                .select('id')
+                .single();
+
+            if (errCliente) throw new Error('Error al registrar datos del cliente: ' + errCliente.message);
+            clienteId = nuevoCliente.id;
+        }
+
+        // 2. Registrar la venta en estado pendiente de aprobación ('por_aprobar')
+        const valorCuota = (precioTotal / 10).toFixed(2);
+        const { error: errVenta } = await supabaseClient
+            .from('ventas')
+            .insert([{
+                cliente_id: clienteId,
+                producto_id: productoId,
+                precio_total: precioTotal,
+                cant_cuotas: 10,
+                valor_cuota: valorCuota,
+                frecuencia: 'Mensual',
+                estado: 'por_aprobar',
+                observacion: `Inscripción directa desde Catálogo Público para ${modeloNombre}`
+            }]);
+
+        if (errVenta) throw new Error('Error al registrar la venta: ' + errVenta.message);
+
+        alert(`¡Solicitud enviada con éxito, ${nombre}!\nTu inscripción para el equipo ${modeloNombre} ha sido registrada y está pendiente de aprobación.`);
+        
+        cerrarInscripcionCliente();
+        document.getElementById('form-inscripcion-cliente').reset();
+
+    } catch (err) {
+        console.error('Error en inscripción:', err);
+        alert(`No se pudo completar la solicitud: ${err.message}`);
+    } finally {
+        btn.innerHTML = textoOriginal;
+        btn.disabled = false;
+        if (window.lucide) window.lucide.createIcons();
+    }
 }
