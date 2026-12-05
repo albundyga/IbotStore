@@ -106,8 +106,8 @@
         }
 
         window.seleccionarProductoCatalogo = (id, modelo, precio) => {
-            // Redirige al portal del cliente o formulario de registro pasando los datos del producto seleccionado
-            window.location.href = `cliente.html?producto_id=${id}&modelo=${modelo}&precio=${precio}`;
+            // Redirige al index.html pasando los datos del producto seleccionado por parámetros URL
+            window.location.href = `index.html?producto_id=${id}&modelo=${encodeURIComponent(modelo)}&precio=${precio}`;
         };
 
         window.onload = () => {
