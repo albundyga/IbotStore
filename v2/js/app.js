@@ -156,3 +156,71 @@ window.addEventListener('DOMContentLoaded', async () => {
         cargarCuotasPendientes();
     }
 });
+// Función para ejecutar el scraping de productos desde la Edge Function en Supabase
+export async function ejecutarScrapingProductos() {
+    const btn = event.currentTarget;
+    const textoOriginal = btn.innerHTML;
+    btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Procesando Scraping...`;
+    btn.disabled = true;
+
+    try {
+        // Reemplaza con la URL de tu Edge Function en Supabase
+        const urlFunction = 'https://nqjjnirfgnjrvrkswwqh.supabase.co/functions/v1/procesar-scraping';
+        
+        const response = await fetch(urlFunction, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                // Si la función está en VERIFY JWT = OFF, no se requiere cabecera de autorización de usuario
+            },
+            body: JSON.stringify({}) // Envía vacío para que procese todos los que tengan url_fuente
+        });
+
+        const resultado = await response.json();
+
+        if (response.ok) {
+            alert(`¡Scraping completado con éxito!\nRegistros procesados: ${resultado.resultados ? resultado.resultados.length : 'OK'}`);
+            // Recargar la tabla o catálogo si es necesario
+            if (typeof cargarCatalogoPublico === 'function') cargarCatalogoPublico();
+        } else {
+            alert(`Error en el servidor: ${resultado.error || 'No se pudo completar el proceso.'}`);
+        }
+    } catch (err) {
+        console.error('Error de red:', err);
+        alert('Ocurrió un error al conectar con la función de scraping.');
+    } finally {
+        btn.innerHTML = textoOriginal;
+        btn.disabled = false;
+        if (window.lucide) window.lucide.createIcons();
+    }
+}
+    Object.assign(window, {
+    // funciones expuestas ...//
+    ejecutarScrapingProductos
+});
+
+// Inicialización de la aplicación al cargar el DOM
+window.addEventListener('DOMContentLoaded', async () => {
+    window.lucide.createIcons();
+    const fechaInput = document.getElementById('fecha_inicio');
+    if (fechaInput) fechaInput.valueAsDate = new Date();
+
+    cargarVersionGit();
+    inicializarConfigWhatsApp();
+    actualizarContadorAprobaciones();
+
+    const params = new URLSearchParams(window.location.search);
+    const productoId = params.get('producto_id');
+
+    if (productoId) {
+        await cambiarVista('nuevo');
+        const selectProd = document.getElementById('producto_select');
+        if (selectProd) {
+            selectProd.value = productoId;
+            seleccionarProducto();
+        }
+        window.history.replaceState({}, document.title, window.location.pathname);
+    } else {
+        cargarCuotasPendientes();
+    }
+});

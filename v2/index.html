@@ -36,6 +36,9 @@
             <button onclick="cambiarVista('nuevo')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-2.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 shadow-lg transition text-center">
                 <i data-lucide="plus" class="w-4 h-4"></i> Venta
             </button>
+            <button onclick="ejecutarScrapingProductos()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow cursor-pointer">
+               <i data-lucide="refresh-cw" class="w-4 h-4"></i> Actualizar Fichas y Precios con Scraping
+            </button>
             <button onclick="abrirModalAprobaciones()" class="bg-amber-600 hover:bg-amber-500 text-white px-2 py-2.5 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-1 shadow-lg transition text-center relative">
                 <span id="badge-por-aprobar" class="hidden bg-rose-600 text-white text-[9px] font-extrabold px-1.5 py-0.2 rounded-full absolute -top-1.5 -right-1.5 border border-slate-900 shadow">0</span>
                 <i data-lucide="shield-check" class="w-4 h-4"></i> Por Aprobar
