@@ -130,13 +130,29 @@ Object.assign(window, {
 });
 
 // Inicialización de la aplicación (los scripts type="module" se ejecutan con defer por defecto)
-window.addEventListener('DOMContentLoaded', () => {
+// Inicialización de la aplicación y detección de parámetros desde el Catálogo
+window.addEventListener('DOMContentLoaded', async () => {
     window.lucide.createIcons();
     const fechaInput = document.getElementById('fecha_inicio');
     if (fechaInput) fechaInput.valueAsDate = new Date();
 
-    cargarCuotasPendientes();
     cargarVersionGit();
     inicializarConfigWhatsApp();
     actualizarContadorAprobaciones();
+
+    const params = new URLSearchParams(window.location.search);
+    const productoId = params.get('producto_id');
+
+    if (productoId) {
+        await cambiarVista('nuevo');
+        const selectProd = document.getElementById('producto_select');
+        if (selectProd) {
+            selectProd.value = productoId;
+            seleccionarProducto();
+        }
+        // Limpiar los parámetros de la barra de direcciones sin recargar la página
+        window.history.replaceState({}, document.title, window.location.pathname);
+    } else {
+        cargarCuotasPendientes();
+    }
 });

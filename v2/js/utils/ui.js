@@ -2,16 +2,18 @@ import { cargarCuotasPendientes } from '../modules/cuotas.js';
 import { cargarProductosEnSelect } from '../modules/productos.js';
 import { cargarGruposEnSelect } from '../modules/grupos.js';
 
-export function cambiarVista(vista) {
+export async function cambiarVista(vista) {
     if (vista === 'lista') {
         document.getElementById('vista-lista').classList.remove('hidden');
         document.getElementById('vista-nuevo').classList.add('hidden');
-        cargarCuotasPendientes();
+        await cargarCuotasPendientes();
     } else {
         document.getElementById('vista-lista').classList.add('hidden');
         document.getElementById('vista-nuevo').classList.remove('hidden');
-        cargarProductosEnSelect();
-        cargarGruposEnSelect();
+        await Promise.all([
+            cargarProductosEnSelect(),
+            cargarGruposEnSelect()
+        ]);
     }
 }
 
@@ -36,11 +38,11 @@ export async function cargarVersionGit() {
                 const data = await respuesta.json();
                 if (Array.isArray(data)) totalCommits = data.length;
             }
-            badgeVersion.innerText = `v2.0.${totalCommits}-dev`;
+            badgeVersion.innerText = `v2.${totalCommits}-modular`;
         } else {
-            badgeVersion.innerText = 'v2.0.x-dev';
+            badgeVersion.innerText = 'v2.x-modular';
         }
     } catch (e) {
-        badgeVersion.innerText = 'v2.0.x-dev';
+        badgeVersion.innerText = 'v2.0-modular';
     }
 }
