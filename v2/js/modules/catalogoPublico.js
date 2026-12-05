@@ -7,7 +7,7 @@ export async function cargarCatalogoPublico() {
     const { data: productos, error } = await supabaseClient
         .from('productos')
         .select('*')
-        .eq('disponible', true)
+        .eq('activo', true)
         .order('modelo', { ascending: true });
 
     if (error) {
