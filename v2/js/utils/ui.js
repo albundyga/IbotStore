@@ -38,11 +38,11 @@ export async function cargarVersionGit() {
                 const data = await respuesta.json();
                 if (Array.isArray(data)) totalCommits = data.length;
             }
-            badgeVersion.innerText = `v2.${totalCommits}-modular`;
+            badgeVersion.innerText = `v2.0.${totalCommits}-modular`;
         } else {
-            badgeVersion.innerText = 'v2.x-modular';
+            badgeVersion.innerText = 'v2.0.x-dev';
         }
     } catch (e) {
-        badgeVersion.innerText = 'v2.0-modular';
+        badgeVersion.innerText = 'v2.0.0-dev';
     }
 }
