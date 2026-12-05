@@ -21,6 +21,9 @@ export function cerrarModalContrato() {
 }
 
 export async function cargarVersionGit() {
+    const badgeVersion = document.getElementById('version-app');
+    if (!badgeVersion) return;
+
     try {
         const respuesta = await fetch('https://api.github.com/repos/albundyga/IbotStore/commits?per_page=1');
         if (respuesta.ok) {
@@ -33,11 +36,11 @@ export async function cargarVersionGit() {
                 const data = await respuesta.json();
                 if (Array.isArray(data)) totalCommits = data.length;
             }
-            document.getElementById('version-app').innerText = `v1.${totalCommits}`;
+            badgeVersion.innerText = `v2.0.${totalCommits}-dev`;
         } else {
-            document.getElementById('version-app').innerText = 'v1.x';
+            badgeVersion.innerText = 'v2.0.x-dev';
         }
     } catch (e) {
-        document.getElementById('version-app').innerText = 'v1.0';
+        badgeVersion.innerText = 'v2.0.x-dev';
     }
 }
