@@ -70,9 +70,12 @@ export async function buscarClienteFiltro() {
                             <span>Cuotas pendientes: ${cuotasPendientes}</span>
                         </div>
                         <p class="text-slate-300">Producto: ${prodModelo}</p>
-                        <a href="https://albundyga.github.io/IbotStore/cliente.html?tel=${telCodificado}" target="_blank" class="text-sky-400 hover:underline text-[10px] block mt-1">
+                        <a 
+                        href="./cliente.html?tel=${telCodificado}" target="_blank" class="text-sky-400 hover:underline text-[10px] block mt-1">
                             🔗 Ver portal del cliente
                         </a>
+                        
+                            
                         ${linkContrato}
                     </div>
                 `;
