@@ -149,26 +149,6 @@ export function cerrarFichaProducto() {
 }
 
 export function seleccionarProductoCatalogo(id, modelo, precio) {
-    // 1. Intentar encontrar el selector de productos dentro del modal o formulario de ventas
-    const selectProducto = document.getElementById('producto_select') || document.querySelector('select[name="producto"]');
-    
-    if (selectProducto) {
-        selectProducto.value = id;
-        // Disparar evento change por si la interfaz tiene listeners asociados
-        selectProducto.dispatchEvent(new Event('change'));
-    }
-
-    // 2. Si existe una función global para abrir el modal de nueva venta, invocarla
-    if (typeof abrirModalVenta === 'function') {
-        abrirModalVenta(id, modelo, precio);
-    } else {
-        // Alternativa: simular el clic en el botón verde de "+ Venta" del menú lateral
-        const btnVentaNav = document.querySelector('button[onclick*="venta"], .bg-emerald-600, [data-action="nueva-venta"]');
-        if (btnVentaNav) btnVentaNav.click();
-    }
-
-    // Opcional: Si estabas en una vista externa y necesitas volver al panel principal con el producto preseleccionado
-    if (window.location.pathname.includes('catalogo.html')) {
-        window.location.href = `index.html?producto_id=${id}&modelo=${encodeURIComponent(modelo)}&precio=${precio}`;
-    }
+    // Redirigir directamente al index.html del panel con los parámetros del producto seleccionado
+    window.location.href = `index.html?producto_id=${encodeURIComponent(id)}&modelo=${encodeURIComponent(modelo)}&precio=${precio}`;
 }
