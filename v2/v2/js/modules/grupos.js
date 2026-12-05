@@ -1,0 +1,320 @@
+import { supabaseClient } from '../config/supabase.js';
+
+let ventasGrupoActual = [];
+
+export function abrirModalGrupos() {
+    document.getElementById('modal-grupos').classList.remove('hidden');
+    cargarCatalogoGruposModal();
+}
+
+export function cerrarModalGrupos() {
+    document.getElementById('modal-grupos').classList.add('hidden');
+    document.getElementById('form-nuevo-grupo').reset();
+}
+
+export async function cargarGruposEnSelect() {
+    const select = document.getElementById('grupo_select');
+    select.innerHTML = '<option value="">Seleccione grupo activo...</option>';
+    const { data } = await supabaseClient
+        .from('grupos')
+        .select('nombre_grupo, activo')
+        .eq('activo', true)
+        .order('nombre_grupo');
+
+    if (data && data.length > 0) {
+        data.forEach(g => {
+            const opt = document.createElement('option');
+            opt.value = g.nombre_grupo;
+            opt.textContent = g.nombre_grupo;
+            select.appendChild(opt);
+        });
+    } else {
+        const opt = document.createElement('option');
+        opt.value = "";
+        opt.textContent = "No hay grupos activos (Cree uno nuevo en Grupos)";
+        select.appendChild(opt);
+    }
+}
+
+export async function guardarGrupo(e) {
+    e.preventDefault();
+    const nombre = document.getElementById('nombre_nuevo_grupo').value.trim();
+    const { error } = await supabaseClient
+        .from('grupos')
+        .insert([{ nombre_grupo: nombre, activo: true }]);
+
+    if (error) {
+        alert('Error: ' + error.message);
+    } else {
+        alert('¡Grupo creado con éxito!');
+        document.getElementById('form-nuevo-grupo').reset();
+        cargarCatalogoGruposModal();
+    }
+}
+
+export async function cargarCatalogoGruposModal() {
+    const contenedor = document.getElementById('lista-grupos-modal');
+    contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Cargando...</p>';
+    const { data: grupos } = await supabaseClient.from('grupos').select('*').order('nombre_grupo');
+    const { data: ventas } = await supabaseClient.from('ventas').select('grupo');
+
+    if (!grupos || grupos.length === 0) {
+        contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">No hay grupos creados.</p>';
+        return;
+    }
+
+    contenedor.innerHTML = '';
+    grupos.forEach(g => {
+        const inscritos = ventas ? ventas.filter(v => v.grupo === g.nombre_grupo).length : 0;
+        if (inscritos >= 10 && g.activo) {
+            supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', g.nombre_grupo).then();
+            g.activo = false;
+        }
+        const item = document.createElement('div');
+        item.onclick = () => verUsuariosDeGrupo(g.nombre_grupo);
+        item.className = "flex justify-between items-center bg-slate-900 hover:bg-slate-950 border border-slate-700 hover:border-emerald-500/60 p-2.5 rounded-xl text-xs cursor-pointer transition";
+        item.innerHTML = `
+            <div>
+                <span class="font-bold text-white flex items-center gap-1.5">
+                    ${g.nombre_grupo} <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400"></i>
+                </span>
+                <p class="text-slate-400 text-[10px]">Inscritos: ${inscritos}/10 (Toca para ver)</p>
+            </div>
+            <span class="px-2 py-1 rounded font-semibold ${g.activo ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-rose-950 text-rose-400 border border-rose-800'}">
+                ${g.activo ? 'Activo' : 'Cupo Lleno'}
+            </span>
+        `;
+        contenedor.appendChild(item);
+    });
+    window.lucide.createIcons();
+}
+
+// --- NIVEL 1: VER USUARIOS INSCRITOS EN EL GRUPO ---
+export async function verUsuariosDeGrupo(nombreGrupo) {
+    document.getElementById('titulo-grupo-usuarios').innerText = nombreGrupo;
+    document.getElementById('subtitulo-grupo-usuarios').innerText = 'Consultando inscritos...';
+    const contenedor = document.getElementById('lista-usuarios-grupo');
+    contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Cargando participantes...</p>';
+    document.getElementById('modal-grupo-usuarios').classList.remove('hidden');
+
+    const { data, error } = await supabaseClient
+        .from('ventas')
+        .select(`
+            id, grupo, numero_orden_entrega, precio_acordado, cantidad_cuotas, valor_cuota, frecuencia, fecha_inicio, estado, contrato_pdf,
+            clientes ( id, nombre_completo, cedula, telefono_whatsapp, direccion, email, foto_cedula, fecha_registro ),
+            productos ( modelo ),
+            cuotas ( id, numero_cuota, monto_esperado, fecha_vencimiento, pagada, fecha_pago, metodo_pago, referencia_pago )
+        `)
+        .eq('grupo', nombreGrupo)
+        .order('numero_orden_entrega', { ascending: true });
+
+    if (error) {
+        contenedor.innerHTML = `<p class="text-center text-xs text-rose-400 py-4">Error: ${error.message}</p>`;
+        return;
+    }
+
+    ventasGrupoActual = data || [];
+    document.getElementById('subtitulo-grupo-usuarios').innerText = `${ventasGrupoActual.length} de 10 cupos ocupados`;
+
+    if (ventasGrupoActual.length === 0) {
+        contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-6">Aún no hay participantes inscritos en este grupo.</p>';
+        return;
+    }
+
+    contenedor.innerHTML = '';
+    ventasGrupoActual.forEach((venta, index) => {
+        const cliente = venta.clientes || {};
+        const prod = venta.productos ? venta.productos.modelo : 'N/D';
+        const totalCuotas = venta.cuotas ? venta.cuotas.length : venta.cantidad_cuotas;
+        const pagadas = venta.cuotas ? venta.cuotas.filter(c => c.pagada).length : 0;
+
+        const card = document.createElement('div');
+        card.onclick = () => abrirFichaParticipante(index);
+        card.className = "bg-slate-900 hover:bg-slate-950 border border-slate-700 hover:border-sky-500/60 p-3 rounded-xl flex justify-between items-center cursor-pointer transition";
+        card.innerHTML = `
+            <div class="space-y-0.5">
+                <div class="flex items-center gap-2">
+                    <span class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-1.5 py-0.5 rounded text-[10px] font-bold">Orden #${venta.numero_orden_entrega}</span>
+                    <h4 class="font-bold text-white text-xs">${cliente.nombre_completo || 'Sin nombre'}</h4>
+                </div>
+                <p class="text-[11px] text-slate-400">C.I: ${cliente.cedula || 'N/D'} • ${prod}</p>
+            </div>
+            <div class="text-right">
+                <span class="text-[11px] font-semibold text-sky-400 block">${pagadas}/${totalCuotas} cuotas</span>
+                <span class="text-[10px] text-slate-500">Ver ficha →</span>
+            </div>
+        `;
+        contenedor.appendChild(card);
+    });
+}
+
+export function cerrarModalGrupoUsuarios() {
+    document.getElementById('modal-grupo-usuarios').classList.add('hidden');
+}
+
+// --- NIVEL 2: FICHA COMPLETA DEL PARTICIPANTE, FOTO CÉDULA Y CONTRATO PDF ---
+export function abrirFichaParticipante(indexVenta) {
+    const venta = ventasGrupoActual[indexVenta];
+    if (!venta) return;
+
+    const c = venta.clientes || {};
+    const prod = venta.productos ? venta.productos.modelo : 'N/D';
+    const cuotas = venta.cuotas || [];
+    const pagadas = cuotas.filter(q => q.pagada).length;
+    const pendientes = cuotas.length - pagadas;
+
+    const contenedor = document.getElementById('contenido-ficha-cliente');
+
+    const bloqueFoto = c.foto_cedula
+        ? `<div class="bg-slate-900 border border-slate-700 p-2 rounded-xl space-y-1.5">
+               <span class="text-[11px] font-semibold text-slate-300 block">Documento de Identidad (Cédula):</span>
+               <a href="${c.foto_cedula}" target="_blank" title="Toca para ampliar imagen">
+                   <img src="${c.foto_cedula}" alt="Cédula de ${c.nombre_completo}" class="w-full max-h-48 object-contain rounded-lg border border-slate-800 bg-black">
+               </a>
+               <a href="${c.foto_cedula}" target="_blank" class="text-[10px] text-sky-400 hover:underline block text-center">🔍 Abrir foto en tamaño completo</a>
+           </div>`
+        : `<div class="bg-slate-900/60 border border-dashed border-slate-700 p-3 rounded-xl text-center text-[11px] text-slate-500">
+               Sin foto de cédula adjunta en el expediente.
+           </div>`;
+
+    const bloqueContrato = venta.contrato_pdf
+        ? `<a href="${venta.contrato_pdf}" target="_blank" class="w-full bg-emerald-950/70 hover:bg-emerald-900/90 border border-emerald-700 text-emerald-300 font-bold py-2.5 rounded-xl transition flex items-center justify-center gap-2 text-xs">
+               <i data-lucide="file-text" class="w-4 h-4"></i> Ver / Descargar Contrato PDF
+           </a>`
+        : `<div class="bg-slate-900/60 border border-dashed border-slate-700 p-2.5 rounded-xl text-center text-[10px] text-slate-500">
+               Contrato PDF no archivado en la nube para esta venta.
+           </div>`;
+
+    contenedor.innerHTML = `
+        <div class="bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2">
+            <div class="flex justify-between items-start border-b border-slate-800 pb-2">
+                <div>
+                    <span class="text-[10px] uppercase tracking-wider text-emerald-400 font-bold">${venta.grupo} • Orden #${venta.numero_orden_entrega}</span>
+                    <h4 class="text-sm font-bold text-white mt-0.5">${c.nombre_completo || 'N/D'}</h4>
+                </div>
+                <a href="https://api.whatsapp.com/send?phone=${c.telefono_whatsapp}" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold">
+                    WhatsApp
+                </a>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-[11px] pt-1">
+                <div><span class="text-slate-400 block">Cédula:</span><strong class="text-slate-200">${c.cedula || 'N/D'}</strong></div>
+                <div><span class="text-slate-400 block">Teléfono:</span><strong class="text-slate-200">${c.telefono_whatsapp || 'N/D'}</strong></div>
+                <div class="col-span-2"><span class="text-slate-400 block">Correo Electrónico:</span><strong class="text-slate-200">${c.email || 'N/D'}</strong></div>
+                <div class="col-span-2"><span class="text-slate-400 block">Dirección Física:</span><strong class="text-slate-200">${c.direccion || 'N/D'}</strong></div>
+            </div>
+        </div>
+
+        ${bloqueFoto}
+        ${bloqueContrato}
+
+        <div class="bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-1.5 text-[11px]">
+            <span class="font-bold text-slate-300 block border-b border-slate-800 pb-1">Resumen del Plan Adquirido</span>
+            <div class="flex justify-between"><span class="text-slate-400">Equipo:</span><strong class="text-white">${prod}</strong></div>
+            <div class="flex justify-between"><span class="text-slate-400">Precio Total:</span><strong class="text-emerald-400">$${venta.precio_acordado}</strong></div>
+            <div class="flex justify-between"><span class="text-slate-400">Plan de Pago:</span><strong class="text-white">${venta.cantidad_cuotas} cuotas de $${venta.valor_cuota} (${venta.frecuencia})</strong></div>
+            <div class="flex justify-between"><span class="text-slate-400">Fecha de Inicio:</span><strong class="text-white">${venta.fecha_inicio}</strong></div>
+        </div>
+
+        <button onclick="abrirHistorialCuotasParticipante(${indexVenta})" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-xs">
+            <i data-lucide="receipt" class="w-4 h-4"></i> Revisar Cuotas (${pagadas} Pagadas / ${pendientes} Pendientes)
+        </button>
+    `;
+
+    document.getElementById('modal-ficha-cliente').classList.remove('hidden');
+    window.lucide.createIcons();
+}
+
+export function cerrarModalFichaCliente() {
+    document.getElementById('modal-ficha-cliente').classList.add('hidden');
+}
+
+// --- NIVEL 3: HISTORIAL DE CUOTAS PAGADAS (CON DETALLES) Y PENDIENTES ---
+export function abrirHistorialCuotasParticipante(indexVenta) {
+    const venta = ventasGrupoActual[indexVenta];
+    if (!venta) return;
+
+    const cliente = venta.clientes || {};
+    const cuotasOrdenadas = [...(venta.cuotas || [])].sort((a, b) => a.numero_cuota - b.numero_cuota);
+    const pagadas = cuotasOrdenadas.filter(c => c.pagada);
+    const pendientes = cuotasOrdenadas.filter(c => !c.pagada);
+
+    document.getElementById('subtitulo-historial-cuotas').innerText = `${cliente.nombre_completo} • ${venta.grupo} (Orden #${venta.numero_orden_entrega})`;
+    const contenedor = document.getElementById('contenido-historial-cuotas');
+
+    let htmlPagadas = '';
+    if (pagadas.length === 0) {
+        htmlPagadas = '<p class="text-slate-500 italic text-[11px] py-2">Aún no tiene cuotas pagadas.</p>';
+    } else {
+        pagadas.forEach(c => {
+            const fechaPagoFormateada = c.fecha_pago
+                ? new Date(c.fecha_pago).toLocaleString('es-VE', { dateStyle: 'medium', timeStyle: 'short' })
+                : 'Fecha no registrada';
+
+            htmlPagadas += `
+                <div class="bg-emerald-950/30 border border-emerald-800/60 p-2.5 rounded-xl space-y-1.5">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-emerald-400">✅ Cuota N° ${c.numero_cuota}</span>
+                        <span class="font-bold text-white">$${c.monto_esperado}</span>
+                    </div>
+                    <div class="flex justify-between items-center text-[10px] text-slate-400">
+                        <span>Vencía: ${c.fecha_vencimiento}</span>
+                        <button onclick="toggleDetallePago('det-pago-${c.id}')" class="text-sky-400 hover:underline font-semibold">
+                            Ver detalle del pago ▾
+                        </button>
+                    </div>
+                    <div id="det-pago-${c.id}" class="hidden bg-slate-950/90 border border-slate-800 p-2 rounded-lg text-[10px] text-slate-300 space-y-1 mt-1">
+                        <div><span class="text-slate-400">Registrado el:</span> <strong class="text-emerald-300">${fechaPagoFormateada}</strong></div>
+                        <div><span class="text-slate-400">Monto cancelado:</span> <strong>$${c.monto_esperado} USD</strong></div>
+                        <div><span class="text-slate-400">Método:</span> <strong>${c.metodo_pago || 'Manual'}</strong></div>
+                        ${c.referencia_pago ? `<div><span class="text-slate-400">Referencia:</span> <span class="font-mono text-amber-300">${c.referencia_pago}</span></div>` : ''}
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    let htmlPendientes = '';
+    if (pendientes.length === 0) {
+        htmlPendientes = '<p class="text-emerald-400 font-semibold text-[11px] py-2">🎉 ¡Todas las cuotas están pagadas!</p>';
+    } else {
+        pendientes.forEach(c => {
+            htmlPendientes += `
+                <div class="bg-slate-900 border border-slate-700 p-2.5 rounded-xl flex justify-between items-center">
+                    <div>
+                        <span class="font-semibold text-amber-400 block">⏳ Cuota N° ${c.numero_cuota}</span>
+                        <span class="text-[10px] text-slate-400">Vence: ${c.fecha_vencimiento}</span>
+                    </div>
+                    <span class="font-bold text-white">$${c.monto_esperado}</span>
+                </div>
+            `;
+        });
+    }
+
+    contenedor.innerHTML = `
+        <div class="space-y-2">
+            <h4 class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 border-b border-slate-700 pb-1">
+                Cuotas Pagadas (${pagadas.length})
+            </h4>
+            ${htmlPagadas}
+        </div>
+
+        <div class="space-y-2 pt-2">
+            <h4 class="text-[11px] font-bold uppercase tracking-wider text-amber-400 border-b border-slate-700 pb-1">
+                Cuotas Pendientes (${pendientes.length})
+            </h4>
+            ${htmlPendientes}
+        </div>
+    `;
+
+    document.getElementById('modal-historial-cuotas').classList.remove('hidden');
+}
+
+export function toggleDetallePago(idElemento) {
+    const el = document.getElementById(idElemento);
+    if (el) el.classList.toggle('hidden');
+}
+
+export function cerrarModalHistorialCuotas() {
+    document.getElementById('modal-historial-cuotas').classList.add('hidden');
+}
