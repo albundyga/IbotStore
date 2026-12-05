@@ -219,19 +219,33 @@ export async function enviarInscripcionCliente(event) {
                 cliente_id: clienteId,
                 producto_id: productoId,
                 precio_total: precioTotal,
-                cant_cuotas: 10,
-                valor_cuota: valorCuota,
-                frecuencia: 'Mensual',
                 estado: 'por_aprobar',
-                observacion: `Inscripción directa desde Catálogo Público para ${modeloNombre}`
+                observacion: `Inscripción directa desde Catálogo Público para ${modeloNombre} (Cuota estimada: $${valorCuota})`
             }]);
 
         if (errVenta) throw new Error('Error al registrar la venta: ' + errVenta.message);
 
-        alert(`¡Solicitud enviada con éxito, ${nombre}!\nTu inscripción para el equipo ${modeloNombre} ha sido registrada y está pendiente de aprobación.`);
+        // 3. Generar notificación automática de WhatsApp para el administrador
+        const telefonoAdmin = "17879562922"; // Número real de WhatsApp de administrador
+        const mensajeWhatsApp = `*¡NUEVA INSCRIPCIÓN DESDE EL CATÁLOGO!*%0A%0A` +
+            `📱 *Equipo:* ${modeloNombre}%0A` +
+            `💰 *Precio Ref:* $${precioTotal.toFixed(2)} (Cuota: $${valorCuota})%0A%0A` +
+            `👤 *Cliente:* ${nombre}%0A` +
+            `🪪 *Cédula:* ${cedula}%0A` +
+            `📞 *Teléfono:* ${telefono}%0A` +
+            `📍 *Dirección:* ${direccion}%0A` +
+            `📧 *Correo:* ${email || 'No proporcionado'}%0A%0A` +
+            `_La solicitud ha sido registrada con estado pendiente de aprobación._`;
+
+        const urlWhatsApp = `https://wa.me/${telefonoAdmin}?text=${mensajeWhatsApp}`;
+
+        alert(`¡Solicitud enviada con éxito, ${nombre}!\nTu inscripción para el equipo ${modeloNombre} ha sido registrada correctamente.`);
         
         cerrarInscripcionCliente();
         document.getElementById('form-inscripcion-cliente').reset();
+
+        // Abrir WhatsApp automáticamente para notificar al administrador
+        window.open(urlWhatsApp, '_blank');
 
     } catch (err) {
         console.error('Error en inscripción:', err);
