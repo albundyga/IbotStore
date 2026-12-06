@@ -26,9 +26,17 @@ export async function abrirModalInscripciones() {
     const contenedor = document.getElementById('lista-inscripciones-pendientes');
     if (!contenedor) return;
 
-    contenedor.innerHTML = `<p class="text-center text-xs text-slate-500 py-6">Cargando solicitudes...</p>`;
+    contenedor.innerHTML = `<p class="text-center text-xs text-slate-500 py-6">Cargando solicitudes y grupos...</p>`;
 
     try {
+        // 1. Obtener grupos activos para el selector de asignación
+        const { data: gruposActivos } = await supabaseClient
+            .from('grupos')
+            .select('nombre_grupo')
+            .eq('activo', true)
+            .order('nombre_grupo');
+
+        // 2. Obtener ventas por aprobar
         const { data: ventas, error } = await supabaseClient
             .from('ventas')
             .select(`
@@ -42,7 +50,6 @@ export async function abrirModalInscripciones() {
 
         if (error) throw error;
 
-        // Filtrar solo los que tengan clientes con admitido === false
         const pendientes = ventas ? ventas.filter(v => v.clientes && v.clientes.admitido === false) : [];
 
         if (pendientes.length === 0) {
@@ -50,11 +57,19 @@ export async function abrirModalInscripciones() {
             return;
         }
 
+        // Construir opciones de grupos para el HTML
+        let opcionesGrupos = '<option value="">Seleccione grupo de destino...</option>';
+        if (gruposActivos && gruposActivos.length > 0) {
+            gruposActivos.forEach(g => {
+                opcionesGrupos += `<option value="${g.nombre_grupo}">${g.nombre_grupo}</option>`;
+            });
+        }
+
         contenedor.innerHTML = '';
         pendientes.forEach(v => {
             const cli = v.clientes;
             const card = document.createElement('div');
-            card.className = "bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2";
+            card.className = "bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2.5";
             card.innerHTML = `
                 <div class="flex justify-between items-start">
                     <div>
@@ -63,16 +78,26 @@ export async function abrirModalInscripciones() {
                     </div>
                     <span class="text-emerald-400 font-bold text-xs">$${parseFloat(v.precio_acordado || 0).toFixed(2)}</span>
                 </div>
+                
                 <div class="text-[11px] text-slate-300 space-y-0.5">
                     <p><strong>Teléfono:</strong> ${cli.telefono_whatsapp || 'N/A'}</p>
-                    <p><strong>Equipo/Grupo:</strong> ${v.grupo || 'N/A'}</p>
+                    <p><strong>Solicitud Catálogo:</strong> ${v.grupo || 'N/A'}</p>
                     <p><strong>Dirección:</strong> ${cli.direccion || 'No especificada'}</p>
                 </div>
+
+                <!-- Selector de Grupo para el Administrador -->
+                <div class="space-y-1 pt-1">
+                    <label class="text-[10px] uppercase font-semibold text-emerald-400 block">Asignar Grupo / Tanda Definitiva:</label>
+                    <select id="select-grupo-${v.id}" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:border-emerald-500">
+                        ${opcionesGrupos}
+                    </select>
+                </div>
+
                 <div class="flex gap-2 pt-2 border-t border-slate-800">
-                    <button onclick="aprobarInscripcion('${cli.id}', '${v.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">
-                        Aprobar y Admitir
+                    <button onclick="aprobarInscripcionConGrupo('${cli.id}', '${v.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-xs font-bold transition cursor-pointer shadow">
+                        Aprobar y Asignar Grupo
                     </button>
-                    <button onclick="rechazarInscripcion('${cli.id}', '${v.id}')" class="bg-rose-600/80 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg text-xs transition cursor-pointer">
+                    <button onclick="rechazarInscripcion('${cli.id}', '${v.id}')" class="bg-rose-600/80 hover:bg-rose-600 text-white px-3 py-2 rounded-lg text-xs transition cursor-pointer">
                         Rechazar
                     </button>
                 </div>
@@ -91,8 +116,16 @@ export function cerrarModalInscripciones() {
     if (modal) modal.classList.add('hidden');
 }
 
-export async function aprobarInscripcion(clienteId, ventaId) {
-    if (!confirm('¿Deseas aprobar esta inscripción y activar al cliente en el sistema?')) return;
+export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
+    const selectGrupo = document.getElementById(`select-grupo-${ventaId}`);
+    const grupoSeleccionado = selectGrupo ? selectGrupo.value : '';
+
+    if (!grupoSeleccionado) {
+        alert('Por favor, selecciona un grupo o tanda para asignar al cliente antes de aprobar.');
+        return;
+    }
+
+    if (!confirm(`¿Deseas aprobar la inscripción y asignar al participante al grupo "${grupoSeleccionado}"?`)) return;
 
     try {
         // 1. Marcar cliente como admitido (true)
@@ -103,19 +136,22 @@ export async function aprobarInscripcion(clienteId, ventaId) {
 
         if (errCli) throw errCli;
         
-        // 2. Activar la venta cambiando su estado
+        // 2. Activar la venta, cambiar su estado a 'activa' y actualizar el grupo definitivo
         const { error: errVenta } = await supabaseClient
             .from('ventas')
-            .update({ estado: 'activa' })
+            .update({ 
+                estado: 'activa',
+                grupo: grupoSeleccionado 
+            })
             .eq('id', ventaId);
 
         if (errVenta) throw errVenta;
 
-        alert('¡Inscripción aprobada con éxito!');
+        alert('¡Inscripción aprobada y grupo asignado con éxito!');
         abrirModalInscripciones();
         actualizarContadorInscripciones();
 
-        // Recargar la lista principal de cuotas si la función está disponible globalmente
+        // Recargar la lista principal de cuotas
         if (typeof window.cargarCuotasPendientes === 'function') {
             window.cargarCuotasPendientes();
         }
