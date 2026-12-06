@@ -20,7 +20,6 @@ export async function cargarCatalogoPublico() {
             return;
         }
 
-        // Filtrar solo los activos si la columna existe
         const listaMostrar = productos.filter(p => p.activo !== false);
 
         contenedor.innerHTML = '';
@@ -168,7 +167,7 @@ export async function enviarInscripcionCliente(event) {
 
     const btn = document.getElementById('btn-enviar-inscripcion');
     const textoOriginal = btn.innerHTML;
-    btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Registrando solicitud...`;
+    btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Subiendo cédula y registrando...`;
     btn.disabled = true;
 
     try {
@@ -181,8 +180,30 @@ export async function enviarInscripcionCliente(event) {
         const telefono = document.getElementById('cli-telefono').value.trim();
         const direccion = document.getElementById('cli-direccion').value.trim();
         const email = document.getElementById('cli-email').value.trim();
+        const inputFile = document.getElementById('cli-foto-file');
 
-        // 1. Verificar o registrar al cliente en la tabla 'clientes'
+        if (!inputFile.files || !inputFile.files[0]) {
+            throw new Error('Es obligatorio adjuntar la fotografía del documento de identidad (cédula).');
+        }
+
+        // 1. Subir la foto de la cédula al bucket de Supabase Storage ('cedulas')
+        const archivo = inputFile.files[0];
+        const cedulaLimpia = String(cedula).replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+        const extension = archivo.name.split('.').pop() || 'jpg';
+        const nombreArchivo = `${cedulaLimpia}_${Date.now()}.${extension}`;
+
+        const { error: uploadError } = await supabaseClient.storage
+            .from('cedulas')
+            .upload(nombreArchivo, archivo, { upsert: true });
+
+        if (uploadError) {
+            throw new Error('Error al subir la foto de la cédula: ' + uploadError.message);
+        }
+
+        const { data: publicURL } = supabaseClient.storage.from('cedulas').getPublicUrl(nombreArchivo);
+        const fotoUrl = publicURL.publicUrl;
+
+        // 2. Verificar o registrar al cliente con admitido = false y su foto de cédula
         let clienteId = null;
         const { data: clienteExistente } = await supabaseClient
             .from('clientes')
@@ -192,11 +213,26 @@ export async function enviarInscripcionCliente(event) {
 
         if (clienteExistente) {
             clienteId = clienteExistente.id;
-            await supabaseClient.from('clientes').update({ nombre, telefono, direccion, email }).eq('id', clienteId);
+            await supabaseClient.from('clientes').update({ 
+                nombre_completo: nombre, 
+                telefono_whatsapp: telefono, 
+                direccion: direccion, 
+                email: email,
+                foto_cedula: fotoUrl,
+                admitido: false 
+            }).eq('id', clienteId);
         } else {
             const { data: nuevoCliente, error: errCliente } = await supabaseClient
                 .from('clientes')
-                .insert([{ nombre, cedula, telefono, direccion, email }])
+                .insert([{ 
+                    nombre_completo: nombre, 
+                    cedula: cedula, 
+                    telefono_whatsapp: telefono, 
+                    direccion: direccion, 
+                    email: email,
+                    foto_cedula: fotoUrl,
+                    admitido: false 
+                }])
                 .select('id')
                 .single();
 
@@ -204,21 +240,29 @@ export async function enviarInscripcionCliente(event) {
             clienteId = nuevoCliente.id;
         }
 
-        // 2. Registrar la venta con columnas garantizadas (cliente_id, producto_id, precio_total, estado)
+        // 3. Registrar la venta en estado pendiente ('por_aprobar')
         const valorCuota = (precioTotal / 10).toFixed(2);
+        const fechaHoy = new Date().toISOString().split('T')[0];
+
         const { error: errVenta } = await supabaseClient
             .from('ventas')
             .insert([{
+                grupo: `${modeloNombre} (Catálogo)`,
+                numero_orden_entrega: 'WEB',
                 cliente_id: clienteId,
                 producto_id: productoId,
-                precio_total: precioTotal,
+                precio_acordado: precioTotal,
+                cantidad_cuotas: 10,
+                valor_cuota: valorCuota,
+                frecuencia: 'Mensual',
+                fecha_inicio: fechaHoy,
                 estado: 'por_aprobar'
             }]);
 
         if (errVenta) throw new Error('Error al registrar la venta: ' + errVenta.message);
 
-        // 3. Generar notificación automática de WhatsApp para el administrador
-        const telefonoAdmin = "584141234567"; // Reemplaza con tu número real de WhatsApp de administrador
+        // 4. Generar notificación automática de WhatsApp para el administrador
+        const telefonoAdmin = "584141234567"; // Reemplaza con tu número real de administrador
         const mensajeWhatsApp = `*¡NUEVA INSCRIPCIÓN DESDE EL CATÁLOGO!*%0A%0A` +
             `📱 *Equipo:* ${modeloNombre}%0A` +
             `💰 *Precio Ref:* $${precioTotal.toFixed(2)} (Cuota est.: $${valorCuota})%0A%0A` +
@@ -226,7 +270,8 @@ export async function enviarInscripcionCliente(event) {
             `🪪 *Cédula:* ${cedula}%0A` +
             `📞 *Teléfono:* ${telefono}%0A` +
             `📍 *Dirección:* ${direccion}%0A` +
-            `📧 *Correo:* ${email || 'No proporcionado'}%0A%0A` +
+            `📧 *Correo:* ${email || 'No proporcionado'}%0A` +
+            `🖼️ *Cédula Adjunta:* ${fotoUrl}%0A%0A` +
             `_La solicitud ha sido registrada con estado pendiente de aprobación._`;
 
         const urlWhatsApp = `https://wa.me/${telefonoAdmin}?text=${mensajeWhatsApp}`;
@@ -236,7 +281,6 @@ export async function enviarInscripcionCliente(event) {
         cerrarInscripcionCliente();
         document.getElementById('form-inscripcion-cliente').reset();
 
-        // Abrir WhatsApp automáticamente para notificar al administrador
         window.open(urlWhatsApp, '_blank');
 
     } catch (err) {
