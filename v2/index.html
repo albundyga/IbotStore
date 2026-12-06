@@ -45,6 +45,10 @@
                 <span id="badge-por-aprobar" class="hidden bg-rose-600 text-white text-[9px] font-extrabold px-1.5 py-0.2 rounded-full absolute -top-1.5 -right-1.5 border border-slate-900 shadow">0</span>
                 <i data-lucide="shield-check" class="w-4 h-4"></i> Por Aprobar
             </button>
+            <button onclick="abrirModalInscripciones()" class="bg-violet-600 hover:bg-violet-500 text-white px-2 py-2.5 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-1 shadow-lg transition text-center relative">
+                <span id="badge-por-admitir" class="hidden bg-rose-600 text-white text-[9px] font-extrabold px-1.5 py-0.2 rounded-full absolute -top-1.5 -right-1.5 border border-slate-900 shadow">0</span>
+                <i data-lucide="user-check" class="w-4 h-4"></i> Inscripciones
+            </button>
             <button onclick="abrirModalBuscador()" class="bg-sky-600 hover:bg-sky-500 text-white px-2 py-2.5 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-1 shadow-lg transition text-center">
                 <i data-lucide="search" class="w-4 h-4"></i> Buscar
             </button>
@@ -192,6 +196,27 @@
 
             <div id="lista-pagos-por-aprobar" class="overflow-y-auto space-y-3 flex-1 pr-1 text-xs">
                 <p class="text-center text-xs text-slate-500 py-6">Cargando reportes...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE INSCRIPCIONES PENDIENTES DE ADMISIÓN -->
+    <div id="modal-inscripciones" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <div>
+                    <h3 class="font-bold text-base text-white flex items-center gap-2">
+                        <i data-lucide="user-check" class="text-violet-400"></i> Solicitudes de Inscripción
+                    </h3>
+                    <span class="text-[11px] text-slate-400">Clientes pendientes de aprobación y admisión</span>
+                </div>
+                <button onclick="cerrarModalInscripciones()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="lista-inscripciones-pendientes" class="overflow-y-auto space-y-3 flex-1 pr-1 text-xs">
+                <p class="text-center text-xs text-slate-500 py-6">Cargando solicitudes...</p>
             </div>
         </div>
     </div>

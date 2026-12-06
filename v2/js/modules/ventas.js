@@ -88,7 +88,7 @@ export async function guardarVenta(e) {
             fotoUrl = publicURL.publicUrl;
         }
 
-        // 1. Insertar Cliente
+        // 1. Insertar Cliente admitido directamente
         const { data: clienteData, error: errCliente } = await supabaseClient
             .from('clientes')
             .insert([{
@@ -97,7 +97,8 @@ export async function guardarVenta(e) {
                 telefono_whatsapp: telefono,
                 direccion: direccion,
                 email: email,
-                foto_cedula: fotoUrl
+                foto_cedula: fotoUrl,
+                admitido: true
             }])
             .select()
             .single();

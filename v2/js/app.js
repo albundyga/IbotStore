@@ -54,6 +54,14 @@ import {
 } from './modules/productos.js';
 
 import {
+    actualizarContadorInscripciones,
+    abrirModalInscripciones,
+    cerrarModalInscripciones,
+    aprobarInscripcion,
+    rechazarInscripcion
+} from './modules/inscripciones.js';
+
+import {
     abrirModalBuscador,
     cerrarModalBuscador,
     buscarClienteFiltro,
@@ -96,6 +104,13 @@ Object.assign(window, {
     calcularCuota,
     seleccionarProducto,
 
+    // Inscripciones Web
+    actualizarContadorInscripciones,
+    abrirModalInscripciones,
+    cerrarModalInscripciones,
+    aprobarInscripcion,
+    rechazarInscripcion,
+
     // Grupos y Vista Multinivel
     abrirModalGrupos,
     cerrarModalGrupos,
@@ -126,36 +141,12 @@ Object.assign(window, {
     // UI General
     cambiarVista,
     cerrarModalContrato,
-    cargarVersionGit
+    cargarVersionGit,
+
+    // Scraping
+    ejecutarScrapingProductos
 });
 
-// Inicialización de la aplicación (los scripts type="module" se ejecutan con defer por defecto)
-// Inicialización de la aplicación y detección de parámetros desde el Catálogo
-window.addEventListener('DOMContentLoaded', async () => {
-    window.lucide.createIcons();
-    const fechaInput = document.getElementById('fecha_inicio');
-    if (fechaInput) fechaInput.valueAsDate = new Date();
-
-    cargarVersionGit();
-    inicializarConfigWhatsApp();
-    actualizarContadorAprobaciones();
-
-    const params = new URLSearchParams(window.location.search);
-    const productoId = params.get('producto_id');
-
-    if (productoId) {
-        await cambiarVista('nuevo');
-        const selectProd = document.getElementById('producto_select');
-        if (selectProd) {
-            selectProd.value = productoId;
-            seleccionarProducto();
-        }
-        // Limpiar los parámetros de la barra de direcciones sin recargar la página
-        window.history.replaceState({}, document.title, window.location.pathname);
-    } else {
-        cargarCuotasPendientes();
-    }
-});
 // Función para ejecutar el scraping de productos desde la Edge Function en Supabase
 export async function ejecutarScrapingProductos() {
     const btn = event.currentTarget;
@@ -164,23 +155,20 @@ export async function ejecutarScrapingProductos() {
     btn.disabled = true;
 
     try {
-        // Reemplaza con la URL de tu Edge Function en Supabase
         const urlFunction = 'https://nqjjnirfgnjrvrkswwqh.supabase.co/functions/v1/procesar-scraping';
         
         const response = await fetch(urlFunction, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                // Si la función está en VERIFY JWT = OFF, no se requiere cabecera de autorización de usuario
             },
-            body: JSON.stringify({}) // Envía vacío para que procese todos los que tengan url_fuente
+            body: JSON.stringify({})
         });
 
         const resultado = await response.json();
 
         if (response.ok) {
             alert(`¡Scraping completado con éxito!\nRegistros procesados: ${resultado.resultados ? resultado.resultados.length : 'OK'}`);
-            // Recargar la tabla o catálogo si es necesario
             if (typeof cargarCatalogoPublico === 'function') cargarCatalogoPublico();
         } else {
             alert(`Error en el servidor: ${resultado.error || 'No se pudo completar el proceso.'}`);
@@ -194,12 +182,8 @@ export async function ejecutarScrapingProductos() {
         if (window.lucide) window.lucide.createIcons();
     }
 }
-    Object.assign(window, {
-    // funciones expuestas ...//
-    ejecutarScrapingProductos
-});
 
-// Inicialización de la aplicación al cargar el DOM
+// Inicialización única de la aplicación y detección de parámetros desde el Catálogo
 window.addEventListener('DOMContentLoaded', async () => {
     window.lucide.createIcons();
     const fechaInput = document.getElementById('fecha_inicio');
@@ -208,6 +192,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     cargarVersionGit();
     inicializarConfigWhatsApp();
     actualizarContadorAprobaciones();
+    actualizarContadorInscripciones(); // <-- Actualiza el contador de inscripciones web pendientes
 
     const params = new URLSearchParams(window.location.search);
     const productoId = params.get('producto_id');
