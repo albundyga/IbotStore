@@ -93,12 +93,10 @@ export async function abrirFichaProducto(productoId) {
     document.getElementById('modal-ficha-precio').innerText = `$${parseFloat(p.precio_referencia || 0).toFixed(2)}`;
     document.getElementById('modal-ficha-desc').innerText = p.descripcion_larga || 'Equipo verificado con garantía de funcionamiento.';
 
-    // Imagen principal del bucket
     const imgPrincipal = document.getElementById('modal-img-principal');
     imgPrincipal.src = p.imagen_url || '';
     imgPrincipal.alt = p.modelo;
 
-    // Galería miniatura desde el array JSONB galeria_imagenes
     const galeriaCont = document.getElementById('modal-galeria-minis');
     galeriaCont.innerHTML = '';
     const galeria = Array.isArray(p.galeria_imagenes) ? p.galeria_imagenes : [];
@@ -114,7 +112,6 @@ export async function abrirFichaProducto(productoId) {
         });
     }
 
-    // Especificaciones técnicas JSONB
     const specsCont = document.getElementById('modal-especificaciones');
     specsCont.innerHTML = '';
     const specs = p.especificaciones || {};
@@ -135,7 +132,6 @@ export async function abrirFichaProducto(productoId) {
         specsCont.innerHTML = `<p class="text-xs text-slate-500 italic">Especificaciones estándar garantizadas por IbotStore.</p>`;
     }
 
-    // Botón de inscripción dentro del modal
     const btnInscribir = document.getElementById('modal-btn-inscribir');
     btnInscribir.onclick = () => seleccionarProductoCatalogo(p.id, p.modelo, p.precio_referencia);
 
@@ -148,17 +144,14 @@ export function cerrarFichaProducto() {
 }
 
 export function seleccionarProductoCatalogo(id, modelo, precio) {
-    // 1. Rellenar los datos del producto seleccionado en el modal del cliente
     document.getElementById('inscripcion-producto-id').value = id;
     document.getElementById('inscripcion-modelo-txt').innerText = decodeURIComponent(modelo);
     document.getElementById('inscripcion-precio-txt').innerText = `$${parseFloat(precio).toFixed(2)}`;
     document.getElementById('inscripcion-precio-val').value = precio;
 
-    // 2. Cerrar el modal de ficha técnica si se encontraba abierto
     const modalFicha = document.getElementById('modal-ficha-producto');
     if (modalFicha) modalFicha.classList.add('hidden');
 
-    // 3. Mostrar directamente el modal de inscripción en la misma página pública
     const modalInscripcion = document.getElementById('modal-inscripcion-cliente');
     if (modalInscripcion) modalInscripcion.classList.remove('hidden');
 
@@ -211,7 +204,7 @@ export async function enviarInscripcionCliente(event) {
             clienteId = nuevoCliente.id;
         }
 
-        // 2. Registrar la venta en estado pendiente de aprobación ('por_aprobar')
+        // 2. Registrar la venta con columnas garantizadas (cliente_id, producto_id, precio_total, estado)
         const valorCuota = (precioTotal / 10).toFixed(2);
         const { error: errVenta } = await supabaseClient
             .from('ventas')
@@ -219,17 +212,16 @@ export async function enviarInscripcionCliente(event) {
                 cliente_id: clienteId,
                 producto_id: productoId,
                 precio_total: precioTotal,
-                estado: 'por_aprobar',
-                observacion: `Inscripción directa desde Catálogo Público para ${modeloNombre} (Cuota estimada: $${valorCuota})`
+                estado: 'por_aprobar'
             }]);
 
         if (errVenta) throw new Error('Error al registrar la venta: ' + errVenta.message);
 
         // 3. Generar notificación automática de WhatsApp para el administrador
-        const telefonoAdmin = "17879562922"; // Número real de WhatsApp de administrador
+        const telefonoAdmin = "584141234567"; // Reemplaza con tu número real de WhatsApp de administrador
         const mensajeWhatsApp = `*¡NUEVA INSCRIPCIÓN DESDE EL CATÁLOGO!*%0A%0A` +
             `📱 *Equipo:* ${modeloNombre}%0A` +
-            `💰 *Precio Ref:* $${precioTotal.toFixed(2)} (Cuota: $${valorCuota})%0A%0A` +
+            `💰 *Precio Ref:* $${precioTotal.toFixed(2)} (Cuota est.: $${valorCuota})%0A%0A` +
             `👤 *Cliente:* ${nombre}%0A` +
             `🪪 *Cédula:* ${cedula}%0A` +
             `📞 *Teléfono:* ${telefono}%0A` +
