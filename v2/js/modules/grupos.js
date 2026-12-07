@@ -17,15 +17,15 @@ export async function cargarGruposEnSelect() {
     select.innerHTML = '<option value="">Seleccione grupo activo...</option>';
     const { data } = await supabaseClient
         .from('grupos')
-        .select('nombre_grupo, activo')
+        .select('grupo, activo')
         .eq('activo', true)
-        .order('nombre_grupo');
+        .order('grupo');
 
     if (data && data.length > 0) {
         data.forEach(g => {
             const opt = document.createElement('option');
-            opt.value = g.nombre_grupo;
-            opt.textContent = g.nombre_grupo;
+            opt.value = g.grupo;
+            opt.textContent = g.grupo;
             select.appendChild(opt);
         });
     } else {
@@ -41,7 +41,7 @@ export async function guardarGrupo(e) {
     const nombre = document.getElementById('nombre_nuevo_grupo').value.trim();
     const { error } = await supabaseClient
         .from('grupos')
-        .insert([{ nombre_grupo: nombre, activo: true }]);
+        .insert([{ grupo: nombre, activo: true }]);
 
     if (error) {
         alert('Error: ' + error.message);
@@ -55,7 +55,7 @@ export async function guardarGrupo(e) {
 export async function cargarCatalogoGruposModal() {
     const contenedor = document.getElementById('lista-grupos-modal');
     contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Cargando...</p>';
-    const { data: grupos } = await supabaseClient.from('grupos').select('*').order('nombre_grupo');
+    const { data: grupos } = await supabaseClient.from('grupos').select('*').order('grupo');
     const { data: ventas } = await supabaseClient.from('ventas').select('grupo');
 
     if (!grupos || grupos.length === 0) {
@@ -65,18 +65,18 @@ export async function cargarCatalogoGruposModal() {
 
     contenedor.innerHTML = '';
     grupos.forEach(g => {
-        const inscritos = ventas ? ventas.filter(v => v.grupo === g.nombre_grupo).length : 0;
+        const inscritos = ventas ? ventas.filter(v => v.grupo === g.grupo).length : 0;
         if (inscritos >= 10 && g.activo) {
-            supabaseClient.from('grupos').update({ activo: false }).eq('nombre_grupo', g.nombre_grupo).then();
+            supabaseClient.from('grupos').update({ activo: false }).eq('grupo', g.grupo).then();
             g.activo = false;
         }
         const item = document.createElement('div');
-        item.onclick = () => verUsuariosDeGrupo(g.nombre_grupo);
+        item.onclick = () => verUsuariosDeGrupo(g.grupo);
         item.className = "flex justify-between items-center bg-slate-900 hover:bg-slate-950 border border-slate-700 hover:border-emerald-500/60 p-2.5 rounded-xl text-xs cursor-pointer transition";
         item.innerHTML = `
             <div>
                 <span class="font-bold text-white flex items-center gap-1.5">
-                    ${g.nombre_grupo} <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400"></i>
+                    ${g.grupo} <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400"></i>
                 </span>
                 <p class="text-slate-400 text-[10px]">Inscritos: ${inscritos}/10 (Toca para ver)</p>
             </div>
