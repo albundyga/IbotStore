@@ -1,5 +1,5 @@
 import { supabaseClient } from '../config/supabase.js';
-import { enviarMensajeWhatsAppAPI } from './whatsapp.js'; // <- Importar la API de WhatsApp
+import { enviarMensajeWhatsAppAPI } from '../services/whatsapp.js'; // <- Importar la API de WhatsApp
 
 export async function cargarCatalogoPublico() {
     const contenedor = document.getElementById('grid-catalogo');
