@@ -67,10 +67,11 @@ export async function guardarVenta(e) {
             return;
         }
 
-        // Obtener el producto seleccionado para extraer su ApartadoDeCupo
+        // Obtener el producto seleccionado y extraer su ApartadoDeCupo de forma segura
         const prodObj = obtenerCatalogoProductos().find(p => p.id == productoId);
         const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
-        const montoApartado = prodObj && prodObj.ApartadoDeCupo ? parseFloat(prodObj.ApartadoDeCupo) : 0.00;
+        const valorApartadoCrudo = prodObj ? (prodObj.ApartadoDeCupo ?? prodObj.apartado_de_cupo ?? 0) : 0;
+        const montoApartado = parseFloat(valorApartadoCrudo) || 0.00;
 
         let fotoUrl = '';
         if (inputFile.files && inputFile.files[0]) {
@@ -127,11 +128,11 @@ export async function guardarVenta(e) {
             .single();
         if (errVenta) throw errVenta;
 
-        // 3. Generar cuotas automáticamente (incluyendo Cuota 0 de Apartado)
+        // 3. Generar cuotas de manera única y limpia (Cuota 0 de Apartado + Cuotas Sucesivas)
         let cuotasRows = [];
         let fechaBase = new Date(fechaInicio + 'T00:00:00');
         
-        // Insertar Cuota 0 (Tarifa de Apartado / Inscripción) si aplica
+        // Registrar Cuota 0 (Inscripción / Apartado) si el monto es mayor a cero
         if (montoApartado > 0) {
             cuotasRows.push({
                 venta_id: ventaData.id,
@@ -142,6 +143,7 @@ export async function guardarVenta(e) {
             });
         }
         
+        // Ciclo de cuotas regulares (1 a N)
         for (let i = 1; i <= cantCuotas; i++) {
             let fechaVenc = new Date(fechaBase);
             if (frecuencia.toLowerCase().includes('quincenal')) {
@@ -161,6 +163,7 @@ export async function guardarVenta(e) {
             });
         }
 
+        // Inserción única del lote completo en Supabase
         await supabaseClient.from('cuotas').insert(cuotasRows);
 
         if (totalInscritos + 1 >= 10) {
@@ -213,7 +216,7 @@ export async function guardarVenta(e) {
         // 6. Mensaje de Bienvenida exacto
         const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
 
-        // 7. Enviar Mensaje de Bienvenida por WhatsApp (en modo silencioso para no lanzar doble alert)
+        // 7. Enviar Mensaje de Bienvenida por WhatsApp (en modo silencioso)
         await enviarMensajeWhatsAppAPI(telefono, mensajeBienvenida, 'bienvenida_venta', true);
 
         // 8. Enviar PDF por WhatsApp vía Evolution API
@@ -225,7 +228,7 @@ export async function guardarVenta(e) {
         );
 
         if (pdfEnviado) {
-            alert('✅ Venta guardada. Cuota 0 de apartado generada, contrato archivado y enviado por WhatsApp.');
+            alert('✅ Venta guardada. Cuota 0 generada sin duplicidad, contrato archivado y enviado por WhatsApp.');
         } else {
             alert('⚠️ Venta guardada y cuota 0 creada, pero hubo un problema enviando el PDF por WhatsApp.');
         }
