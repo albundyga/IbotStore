@@ -39,7 +39,6 @@ export async function guardarVenta(e) {
     const telefono = document.getElementById('cliente_tel').value.trim();
     const direccion = document.getElementById('cliente_direccion').value.trim();
     const email = document.getElementById('cliente_email').value.trim();
-
     const inputFile = document.getElementById('cliente_foto_file');
     const productoId = document.getElementById('producto_select').value;
     const precioTotal = parseFloat(document.getElementById('precio_total').value);
@@ -67,6 +66,11 @@ export async function guardarVenta(e) {
             cargarGruposEnSelect();
             return;
         }
+
+        // Obtener el producto seleccionado para extraer su ApartadoDeCupo
+        const prodObj = obtenerCatalogoProductos().find(p => p.id == productoId);
+        const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
+        const montoApartado = prodObj && prodObj.ApartadoDeCupo ? parseFloat(prodObj.ApartadoDeCupo) : 0.00;
 
         let fotoUrl = '';
         if (inputFile.files && inputFile.files[0]) {
@@ -123,10 +127,21 @@ export async function guardarVenta(e) {
             .single();
         if (errVenta) throw errVenta;
 
-        // 3. Generar cuotas automáticamente
+        // 3. Generar cuotas automáticamente (incluyendo Cuota 0 de Apartado)
         let cuotasRows = [];
         let fechaBase = new Date(fechaInicio + 'T00:00:00');
-
+        
+        // Insertar Cuota 0 (Tarifa de Apartado / Inscripción) si aplica
+        if (montoApartado > 0) {
+            cuotasRows.push({
+                venta_id: ventaData.id,
+                numero_cuota: 0,
+                monto_esperado: montoApartado,
+                fecha_vencimiento: fechaInicio,
+                pagada: false
+            });
+        }
+        
         for (let i = 1; i <= cantCuotas; i++) {
             let fechaVenc = new Date(fechaBase);
             if (frecuencia.toLowerCase().includes('quincenal')) {
@@ -154,9 +169,6 @@ export async function guardarVenta(e) {
                 .update({ activo: false })
                 .eq('nombre_grupo', grupoSeleccionado);
         }
-
-        const prodObj = obtenerCatalogoProductos().find(p => p.id == productoId);
-        const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
 
         // 4. Generar el PDF nativo con jsPDF
         const { pdfBase64Limpio, pdfBlob } = generarContratoPDF({
@@ -213,9 +225,9 @@ export async function guardarVenta(e) {
         );
 
         if (pdfEnviado) {
-            alert('✅ Venta guardada. Contrato archivado en la nube y enviado por WhatsApp.');
+            alert('✅ Venta guardada. Cuota 0 de apartado generada, contrato archivado y enviado por WhatsApp.');
         } else {
-            alert('⚠️ Venta guardada y archivada, pero hubo un problema enviando el PDF por WhatsApp.');
+            alert('⚠️ Venta guardada y cuota 0 creada, pero hubo un problema enviando el PDF por WhatsApp.');
         }
 
         // Limpiar formulario y volver a la lista
