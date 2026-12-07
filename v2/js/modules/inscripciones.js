@@ -1,6 +1,4 @@
 import { supabaseClient } from '../config/supabase.js';
-import { generarContratoPDF } from './pdfContrato.js';
-import { enviarMensajeWhatsAppAPI } from './whatsapp.js';
 
 export async function actualizarContadorInscripciones() {
     try {
@@ -38,20 +36,15 @@ export async function abrirModalInscripciones() {
             .eq('activo', true)
             .order('grupo');
 
-        // 2. Obtener ventas por aprobar trayendo los datos necesarios para el contrato
+        // 2. Obtener ventas por aprobar
         const { data: ventas, error } = await supabaseClient
             .from('ventas')
             .select(`
                 id,
                 grupo,
                 precio_acordado,
-                cantidad_cuotas,
-                valor_cuota,
-                frecuencia,
-                fecha_inicio,
                 fecha_creacion,
-                clientes (id, nombre_completo, cedula, telefono_whatsapp, direccion, email, admitido),
-                productos (modelo)
+                clientes (id, nombre_completo, cedula, telefono_whatsapp, direccion, email, admitido)
             `)
             .eq('estado', 'por_aprobar');
 
@@ -139,50 +132,7 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
     if (!confirm(`¿Deseas aprobar la inscripción y asignar al participante al grupo "${grupoSeleccionado}"?`)) return;
 
     try {
-        // 1. Obtener detalles completos de la venta y cliente para generar el contrato y notificaciones
-        const { data: ventaData, error: errConsulta } = await supabaseClient
-            .from('ventas')
-            .select(`
-                *,
-                clientes (*),
-                productos (modelo)
-            `)
-            .eq('id', ventaId)
-            .single();
-
-        if (errConsulta) throw errConsulta;
-
-        const cli = ventaData.clientes;
-        const nombreModelo = ventaData.productos ? ventaData.productos.modelo : 'Equipo';
-
-        // 2. Generar el PDF del contrato automáticamente
-        const { pdfBlob } = generarContratoPDF({
-            nombre: cli.nombre_completo,
-            cedula: cli.cedula,
-            direccion: cli.direccion,
-            telefono: cli.telefono_whatsapp,
-            email: cli.email,
-            nombreModelo: nombreModelo,
-            frecuencia: ventaData.frecuencia || 'Mensual',
-            cantCuotas: ventaData.cantidad_cuotas || 10,
-            valorCuota: ventaData.valor_cuota || (ventaData.precio_acordado / 10),
-            precioTotal: ventaData.precio_acordado,
-            fechaInicio: ventaData.fecha_inicio || new Date().toISOString().split('T')[0]
-        });
-
-        // 3. Subir el PDF generado a Supabase Storage
-        const nombreArchivo = `contrato_${cli.cedula}_${Date.now()}.pdf`;
-        const { error: errUpload } = await supabaseClient.storage
-            .from('contratos')
-            .upload(nombreArchivo, pdfBlob, { contentType: 'application/pdf', upsert: true });
-
-        let contratoUrl = null;
-        if (!errUpload) {
-            const { data: urlData } = supabaseClient.storage.from('contratos').getPublicUrl(nombreArchivo);
-            contratoUrl = urlData ? urlData.publicUrl : null;
-        }
-
-        // 4. Marcar cliente como admitido (true)
+        // 1. Marcar cliente como admitido (true)
         const { error: errCli } = await supabaseClient
             .from('clientes')
             .update({ admitido: true })
@@ -190,27 +140,18 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
 
         if (errCli) throw errCli;
         
-        // 5. Activar la venta, asignar el grupo definitivo y guardar la URL del contrato PDF
+        // 2. Activar la venta, cambiar su estado a 'activa' y actualizar el grupo definitivo
         const { error: errVenta } = await supabaseClient
             .from('ventas')
             .update({ 
                 estado: 'activa',
-                grupo: grupoSeleccionado,
-                contrato_pdf: contratoUrl 
+                grupo: grupoSeleccionado 
             })
             .eq('id', ventaId);
 
         if (errVenta) throw errVenta;
 
-        // 6. Preparar texto de bienvenida y enviar por WhatsApp si corresponde
-        const mensajeBienvenida = `¡Hola ${cli.nombre_completo}! Tu inscripción en IbotStore para el equipo ${nombreModelo} ha sido aprobada con éxito y asignada al grupo "${grupoSeleccionado}". Aquí tienes tu contrato digital: ${contratoUrl || 'Disponible en tu expediente'}`;
-        
-        if (cli.telefono_whatsapp) {
-            window.ultimoTelefonoContrato = cli.telefono_whatsapp;
-            await enviarMensajeWhatsAppAPI(cli.telefono_whatsapp, mensajeBienvenida, 'bienvenida_contrato');
-        }
-
-        alert('¡Inscripción aprobada, grupo asignado y contrato generado con éxito!');
+        alert('¡Inscripción aprobada y grupo asignado con éxito!');
         abrirModalInscripciones();
         actualizarContadorInscripciones();
 
@@ -232,7 +173,7 @@ export async function rechazarInscripcion(clienteId, ventaId) {
 
         alert('Solicitud rechazada y eliminada.');
         abrirModalInscripciones();
-            actualizarContadorInscripciones();
+        actualizarContadorInscripciones();
     } catch (err) {
         alert('Error al rechazar: ' + err.message);
     }
