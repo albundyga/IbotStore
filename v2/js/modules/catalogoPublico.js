@@ -247,7 +247,7 @@ export async function enviarInscripcionCliente(event) {
         const { error: errVenta } = await supabaseClient
             .from('ventas')
             .insert([{
-                grupo: `${modeloNombre} (Catálogo)`,
+                grupo: 'Por Asignar',
                 numero_orden_entrega: '0',
                 cliente_id: clienteId,
                 producto_id: productoId,
