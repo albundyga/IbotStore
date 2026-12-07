@@ -1,4 +1,5 @@
 import { supabaseClient } from '../config/supabase.js';
+import { enviarMensajeWhatsAppAPI } from './whatsapp.js'; // <- Importar la API de WhatsApp
 
 export async function cargarCatalogoPublico() {
     const contenedor = document.getElementById('grid-catalogo');
@@ -274,14 +275,16 @@ export async function enviarInscripcionCliente(event) {
             `🖼️ *Cédula Adjunta:* ${fotoUrl}%0A%0A` +
             `_La solicitud ha sido registrada con estado pendiente de aprobación._`;
 
-        const urlWhatsApp = `https://wa.me/${telefonoAdmin}?text=${mensajeWhatsApp}`;
-
+        if (telefonoAdmin) {
+            window.ultimoTelefonoContrato = telefonoAdmin;
+            await enviarMensajeWhatsAppAPI(telefonoAdmin, mensajeWhatsApp, 'nueva_inscripcion_catalogo');
+        }  
         alert(`¡Solicitud enviada con éxito, ${nombre}!\nTu inscripción para el equipo ${modeloNombre} ha sido registrada correctamente.`);
         
         cerrarInscripcionCliente();
         document.getElementById('form-inscripcion-cliente').reset();
 
-        window.open(urlWhatsApp, '_blank');
+      
 
     } catch (err) {
         console.error('Error en inscripción:', err);
