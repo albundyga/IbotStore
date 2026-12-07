@@ -20,9 +20,9 @@ window.addEventListener('DOMContentLoaded', () => {
     if (window.lucide) window.lucide.createIcons();
     
     // Sincronizar automáticamente la versión con el estándar actual del sistema
-    const spanVersion = document.getElementById('texto-version');
+    const spanVersion = document.getElementById('version-app');
     if (spanVersion) {
-        spanVersion.innerText = 'v2.0.83-modular'; // O la versión actual que maneje tu proyecto
+        spanVersion.innerText = 'v2.0.121-modular'; 
     }
     
     // Cargar los productos en el catálogo público
