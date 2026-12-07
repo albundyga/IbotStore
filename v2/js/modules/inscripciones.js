@@ -32,9 +32,9 @@ export async function abrirModalInscripciones() {
         // 1. Obtener grupos activos para el selector de asignación
         const { data: gruposActivos } = await supabaseClient
             .from('grupos')
-            .select('nombre_grupo')
+            .select('grupo')
             .eq('activo', true)
-            .order('nombre_grupo');
+            .order('grupo');
 
         // 2. Obtener ventas por aprobar
         const { data: ventas, error } = await supabaseClient
@@ -61,7 +61,7 @@ export async function abrirModalInscripciones() {
         let opcionesGrupos = '<option value="">Seleccione grupo de destino...</option>';
         if (gruposActivos && gruposActivos.length > 0) {
             gruposActivos.forEach(g => {
-                opcionesGrupos += `<option value="${g.nombre_grupo}">${g.nombre_grupo}</option>`;
+                opcionesGrupos += `<option value="${g.grupo}">${g.grupo}</option>`;
             });
         }
 
@@ -94,7 +94,7 @@ export async function abrirModalInscripciones() {
                 </div>
 
                 <div class="flex gap-2 pt-2 border-t border-slate-800">
-                    <button onclick="aprobarInscripcionConGrupo('${cli.id}', '${v.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-xs font-bold transition cursor-pointer shadow">
+                    <button onclick="aprobarInscripcion('${cli.id}', '${v.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-xs font-bold transition cursor-pointer shadow">
                         Aprobar y Asignar Grupo
                     </button>
                     <button onclick="rechazarInscripcion('${cli.id}', '${v.id}')" class="bg-rose-600/80 hover:bg-rose-600 text-white px-3 py-2 rounded-lg text-xs transition cursor-pointer">
@@ -114,6 +114,10 @@ export async function abrirModalInscripciones() {
 export function cerrarModalInscripciones() {
     const modal = document.getElementById('modal-inscripciones');
     if (modal) modal.classList.add('hidden');
+}
+
+export async function aprobarInscripcion(clienteId, ventaId) {
+    return aprobarInscripcionConGrupo(clienteId, ventaId);
 }
 
 export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
@@ -174,3 +178,21 @@ export async function rechazarInscripcion(clienteId, ventaId) {
         alert('Error al rechazar: ' + err.message);
     }
 }
+```
+
+---
+
+### Comandos GIT para actualizar y desplegar
+
+Copia y pega estos comandos en tu terminal de Visual Studio Code para registrar los cambios y subirlos tanto a tu rama de desarrollo como a producción:
+
+```bash
+git add .
+git commit -m "fix(v2): unificar aprobarInscripcion y exportar funciones correctamente en inscripciones.js"
+git push origin dev-modular
+
+git checkout main
+git merge dev-modular -m "merge: consolidar correccion de funciones en modulo de inscripciones"
+git push origin main
+
+git checkout dev-modular
