@@ -1,4 +1,7 @@
 import { supabaseClient } from '../config/supabase.js';
+import { obtenerCatalogoProductos } from './productos.js';
+import { generarContratoPDF } from '../services/pdfContrato.js';
+import { enviarMensajeWhatsAppAPI, enviarDocumentoWhatsAppAPI } from '../services/whatsapp.js';
 
 export async function actualizarContadorInscripciones() {
     try {
@@ -29,21 +32,24 @@ export async function abrirModalInscripciones() {
     contenedor.innerHTML = `<p class="text-center text-xs text-slate-500 py-6">Cargando solicitudes y grupos...</p>`;
 
     try {
-        // 1. Obtener grupos activos para el selector de asignación
         const { data: gruposActivos } = await supabaseClient
             .from('grupos')
             .select('grupo')
             .eq('activo', true)
             .order('grupo');
 
-        // 2. Obtener ventas por aprobar
         const { data: ventas, error } = await supabaseClient
             .from('ventas')
             .select(`
                 id,
                 grupo,
+                numero_orden_entrega,
                 precio_acordado,
-                fecha_creacion,
+                cantidad_cuotas,
+                valor_cuota,
+                frecuencia,
+                fecha_inicio,
+                producto_id,
                 clientes (id, nombre_completo, cedula, telefono_whatsapp, direccion, email, admitido)
             `)
             .eq('estado', 'por_aprobar');
@@ -57,7 +63,6 @@ export async function abrirModalInscripciones() {
             return;
         }
 
-        // Construir opciones de grupos para el HTML
         let opcionesGrupos = '<option value="">Seleccione grupo de destino...</option>';
         if (gruposActivos && gruposActivos.length > 0) {
             gruposActivos.forEach(g => {
@@ -85,7 +90,6 @@ export async function abrirModalInscripciones() {
                     <p><strong>Dirección:</strong> ${cli.direccion || 'No especificada'}</p>
                 </div>
 
-                <!-- Selector de Grupo para el Administrador -->
                 <div class="space-y-1 pt-1">
                     <label class="text-[10px] uppercase font-semibold text-emerald-400 block">Asignar Grupo / Tanda Definitiva:</label>
                     <select id="select-grupo-${v.id}" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:border-emerald-500">
@@ -132,7 +136,33 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
     if (!confirm(`¿Deseas aprobar la inscripción y asignar al participante al grupo "${grupoSeleccionado}"?`)) return;
 
     try {
-        // 1. Marcar cliente como admitido (true)
+        // 1. Obtener la información completa de la venta y el cliente desde Supabase
+        const { data: ventaInfo, error: errFetch } = await supabaseClient
+            .from('ventas')
+            .select(`
+                *,
+                clientes (*)
+            `)
+            .eq('id', ventaId)
+            .single();
+
+        if (errFetch || !ventaInfo) throw new Error('No se pudo recuperar la información de la venta.');
+
+        const cli = ventaInfo.clientes;
+        const nombre = cli.nombre_completo;
+        const cedula = cli.cedula;
+        const telefono = cli.telefono_whatsapp;
+        const direccion = cli.direccion;
+        const email = cli.email;
+        const n_orden = ventaInfo.numero_orden_entrega || '1';
+        const precioTotal = ventaInfo.precio_acordado;
+        const cantCuotas = ventaInfo.cantidad_cuotas;
+        const valorCuota = ventaInfo.valor_cuota;
+        const frecuencia = ventaInfo.frecuencia;
+        const fechaInicio = ventaInfo.fecha_inicio;
+        const productoId = ventaInfo.producto_id;
+
+        // 2. Marcar cliente como admitido (true)
         const { error: errCli } = await supabaseClient
             .from('clientes')
             .update({ admitido: true })
@@ -140,7 +170,7 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
 
         if (errCli) throw errCli;
         
-        // 2. Activar la venta, cambiar su estado a 'activa' y actualizar el grupo definitivo
+        // 3. Activar la venta, cambiar su estado a 'activa' y actualizar el grupo definitivo
         const { error: errVenta } = await supabaseClient
             .from('ventas')
             .update({ 
@@ -151,11 +181,104 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
 
         if (errVenta) throw errVenta;
 
-        alert('¡Inscripción aprobada y grupo asignado con éxito!');
+        // 4. Generar las cuotas automáticamente si aún no estaban creadas
+        const { data: cuotasExistentes } = await supabaseClient
+            .from('cuotas')
+            .select('id')
+            .eq('venta_id', ventaId);
+
+        if (!cuotasExistentes || cuotasExistentes.length === 0) {
+            let cuotasRows = [];
+            let fechaBase = new Date(fechaInicio + 'T00:00:00');
+
+            for (let i = 1; i <= cantCuotas; i++) {
+                let fechaVenc = new Date(fechaBase);
+                if (frecuencia.toLowerCase().includes('quincenal')) {
+                    fechaVenc.setDate(fechaBase.getDate() + (15 * (i - 1)));
+                } else if (frecuencia.toLowerCase().includes('mensual')) {
+                    fechaVenc.setMonth(fechaBase.getMonth() + (i - 1));
+                } else {
+                    fechaVenc.setDate(fechaBase.getDate() + (7 * (i - 1)));
+                }
+
+                cuotasRows.push({
+                    venta_id: ventaId,
+                    numero_cuota: i,
+                    monto_esperado: valorCuota,
+                    fecha_vencimiento: fechaVenc.toISOString().split('T')[0],
+                    pagada: false
+                });
+            }
+            await supabaseClient.from('cuotas').insert(cuotasRows);
+        }
+
+        // Obtener nombre del modelo de producto
+        const prodObj = obtenerCatalogoProductos().find(p => p.id == productoId);
+        const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
+
+        // 5. Generar el PDF nativo con jsPDF
+        const { pdfBase64Limpio, pdfBlob } = generarContratoPDF({
+            nombre,
+            cedula,
+            direccion,
+            telefono,
+            email,
+            nombreModelo,
+            frecuencia,
+            cantCuotas,
+            valorCuota,
+            precioTotal,
+            fechaInicio
+        });
+
+        // 6. Subir el PDF al bucket 'contratos' en Supabase Storage y guardar URL
+        try {
+            const nombreArchivoPdf = `${Date.now()}_Contrato_${nombre.replace(/\s+/g, '_')}.pdf`;
+            const { error: errUploadPdf } = await supabaseClient.storage
+                .from('contratos')
+                .upload(nombreArchivoPdf, pdfBlob, { contentType: 'application/pdf' });
+
+            if (!errUploadPdf) {
+                const { data: urlPdfData } = supabaseClient.storage
+                    .from('contratos')
+                    .getPublicUrl(nombreArchivoPdf);
+
+                if (urlPdfData?.publicUrl) {
+                    await supabaseClient
+                        .from('ventas')
+                        .update({ contrato_pdf: urlPdfData.publicUrl })
+                        .eq('id', ventaId);
+                }
+            } else {
+                console.warn('No se pudo archivar el PDF en Supabase Storage:', errUploadPdf.message);
+            }
+        } catch (storageErr) {
+            console.warn('Aviso al guardar copia en Storage:', storageErr);
+        }
+
+        // 7. Mensaje de Bienvenida exacto
+        const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro aprobado en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
+
+        // 8. Enviar Mensaje de Bienvenida por WhatsApp (silencioso)
+        await enviarMensajeWhatsAppAPI(telefono, mensajeBienvenida, 'bienvenida_venta', true);
+
+        // 9. Enviar PDF por WhatsApp vía Evolution API
+        const pdfEnviado = await enviarDocumentoWhatsAppAPI(
+            telefono,
+            pdfBase64Limpio,
+            `Contrato_IbotStore_${nombre.replace(/\s+/g, '_')}.pdf`,
+            `📄 Contrato Oficial de Compra Programada - ${nombre}`
+        );
+
+        if (pdfEnviado) {
+            alert('✅ Inscripción aprobada, grupo asignado, contrato archivado y enviado por WhatsApp.');
+        } else {
+            alert('⚠️ Inscripción aprobada y guardada, pero hubo un problema enviando el PDF por WhatsApp.');
+        }
+
         abrirModalInscripciones();
         actualizarContadorInscripciones();
 
-        // Recargar la lista principal de cuotas
         if (typeof window.cargarCuotasPendientes === 'function') {
             window.cargarCuotasPendientes();
         }
