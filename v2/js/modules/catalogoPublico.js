@@ -262,7 +262,7 @@ export async function enviarInscripcionCliente(event) {
         if (errVenta) throw new Error('Error al registrar la venta: ' + errVenta.message);
 
         // 4. Generar notificación automática de WhatsApp para el administrador
-        const telefonoAdmin = "1787956-2922"; // número real de administrador
+        const telefonoAdmin = "17879562922"; // número real de administrador
         const mensajeWhatsApp = `*¡NUEVA INSCRIPCIÓN DESDE EL CATÁLOGO!*%0A%0A` +
             `📱 *Equipo:* ${modeloNombre}%0A` +
             `💰 *Precio Ref:* $${precioTotal.toFixed(2)} (Cuota est.: $${valorCuota})%0A%0A` +
