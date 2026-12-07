@@ -78,7 +78,7 @@ export async function guardarVenta(e) {
 
             const cedulaLimpia = String(cedula).replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
             const extension = archivo.name.split('.').pop() || 'jpg';
-            const nombreArchivo = `${cedulaLimpia}.${extension}`;
+            const nombreArchivo = `${cedulaLimpia}_${Date.now()}.${extension}`;
 
             const { error: uploadError } = await supabaseClient.storage
                 .from('cedulas')
