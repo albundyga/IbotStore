@@ -178,21 +178,3 @@ export async function rechazarInscripcion(clienteId, ventaId) {
         alert('Error al rechazar: ' + err.message);
     }
 }
-```
-
----
-
-### Comandos GIT para actualizar y desplegar
-
-Copia y pega estos comandos en tu terminal de Visual Studio Code para registrar los cambios y subirlos tanto a tu rama de desarrollo como a producción:
-
-```bash
-git add .
-git commit -m "fix(v2): unificar aprobarInscripcion y exportar funciones correctamente en inscripciones.js"
-git push origin dev-modular
-
-git checkout main
-git merge dev-modular -m "merge: consolidar correccion de funciones en modulo de inscripciones"
-git push origin main
-
-git checkout dev-modular
