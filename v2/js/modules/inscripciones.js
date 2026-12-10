@@ -173,7 +173,7 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
         const fechaInicio = ventaInfo.fecha_inicio;
         const productoId = ventaInfo.producto_id;
 
-        // 2. Activar la venta primero (el trigger en Supabase valida cupo < 10 y cierra el grupo al llegar a 10)
+        // 2. Activar la venta primero (el trigger en Supabase valida cupo < 10, cierra el grupo al llegar a 10 y genera las cuotas)
         const { error: errVenta } = await supabaseClient
             .from('ventas')
             .update({
@@ -192,41 +192,10 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
 
         if (errCli) throw errCli;
 
-        // 4. Generar las cuotas automáticamente si aún no estaban creadas
-        const { data: cuotasExistentes } = await supabaseClient
-            .from('cuotas')
-            .select('id')
-            .eq('venta_id', ventaId);
-
-        if (!cuotasExistentes || cuotasExistentes.length === 0) {
-            const cuotasRows = [];
-            const fechaBase = new Date(fechaInicio + 'T00:00:00');
-
-            for (let i = 1; i <= cantCuotas; i++) {
-                const fechaVenc = new Date(fechaBase);
-                if (frecuencia.toLowerCase().includes('quincenal')) {
-                    fechaVenc.setDate(fechaBase.getDate() + (15 * (i - 1)));
-                } else if (frecuencia.toLowerCase().includes('mensual')) {
-                    fechaVenc.setMonth(fechaBase.getMonth() + (i - 1));
-                } else {
-                    fechaVenc.setDate(fechaBase.getDate() + (7 * (i - 1)));
-                }
-
-                cuotasRows.push({
-                    venta_id: ventaId,
-                    numero_cuota: i,
-                    monto_esperado: valorCuota,
-                    fecha_vencimiento: fechaVenc.toISOString().split('T')[0],
-                    pagada: false
-                });
-            }
-            await supabaseClient.from('cuotas').insert(cuotasRows);
-        }
-
         const prodObj = obtenerCatalogoProductos().find(p => p.id == productoId);
         const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
 
-        // 5. Generar el PDF nativo con jsPDF
+        // 4. Generar el PDF nativo con jsPDF
         const { pdfBase64Limpio, pdfBlob } = generarContratoPDF({
             nombre,
             cedula,
@@ -241,7 +210,7 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
             fechaInicio
         });
 
-        // 6. Subir el PDF al bucket 'contratos' en Supabase Storage y guardar URL
+        // 5. Subir el PDF al bucket 'contratos' en Supabase Storage y guardar URL
         try {
             const nombreArchivoPdf = `${Date.now()}_Contrato_${nombre.replace(/\s+/g, '_')}.pdf`;
             const { error: errUploadPdf } = await supabaseClient.storage
@@ -266,13 +235,13 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
             console.warn('Aviso al guardar copia en Storage:', storageErr);
         }
 
-        // 7. Mensaje de Bienvenida exacto
+        // 6. Mensaje de Bienvenida exacto
         const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro aprobado en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
 
-        // 8. Enviar Mensaje de Bienvenida por WhatsApp (silencioso)
+        // 7. Enviar Mensaje de Bienvenida por WhatsApp (silencioso)
         await enviarMensajeWhatsAppAPI(telefono, mensajeBienvenida, 'bienvenida_venta', true);
 
-        // 9. Enviar PDF por WhatsApp vía Evolution API
+        // 8. Enviar PDF por WhatsApp vía Evolution API
         const pdfEnviado = await enviarDocumentoWhatsAppAPI(
             telefono,
             pdfBase64Limpio,
