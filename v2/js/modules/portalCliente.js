@@ -222,18 +222,24 @@ export async function enviarReportePago(e) {
 
             if (data && data.ok) {
                 alert('✅ ' + data.message);
+                cuotasCliente = cuotasCliente.map(c =>
+                    String(c.id) === String(cuotaId)
+                        ? { ...c, pagada: true, metodo_pago: 'Binance', referencia_pago: referencia, estado_verificacion: 'aprobado_binance' }
+                        : c
+                );
                 cerrarModalReportarPago();
-                buscarClientePorTelefono(clienteActual.telefono_whatsapp);
+                renderizarCuotasCliente();
             } else {
                 alert('⚠️ ' + (data?.message || 'No se pudo verificar el pago en Binance.'));
             }
         } else {
             btnSubmit.innerHTML = 'Enviando reporte...';
 
+            const metodoCompleto = `${metodo} - ${banco}`;
             const { error } = await supabaseClient
                 .from('cuotas')
                 .update({
-                    metodo_pago: `${metodo} - ${banco}`,
+                    metodo_pago: metodoCompleto,
                     referencia_pago: referencia,
                     estado_verificacion: 'en_revision'
                 })
@@ -247,8 +253,13 @@ export async function enviarReportePago(e) {
             }
 
             alert('✅ Reporte enviado. Tu pago quedó "En Revisión" y será acreditado al verificarse en el banco.');
+            cuotasCliente = cuotasCliente.map(c =>
+                String(c.id) === String(cuotaId)
+                    ? { ...c, metodo_pago: metodoCompleto, referencia_pago: referencia, estado_verificacion: 'en_revision' }
+                    : c
+            );
             cerrarModalReportarPago();
-            buscarClientePorTelefono(clienteActual.telefono_whatsapp);
+            renderizarCuotasCliente();
         }
     } catch (err) {
         alert('Error: ' + err.message);
