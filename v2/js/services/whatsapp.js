@@ -13,33 +13,40 @@ function normalizarTelefono(telefono) {
 export async function inicializarConfigWhatsApp() {
     try {
         const { data } = await supabaseClient
-            .from('whatsapp_config')
-            .select('instance_name, is_connected')
+            .from('whatsapp_config_public')
+            .select('id, instance_name, is_connected, updated_at')
             .limit(1)
             .single();
 
-        if (data && data.instance_name) {
-            INSTANCE_NAME = data.instance_name;
+        if (data) {
+            whatsappConfigId = data.id;
+            if (data.instance_name) {
+                INSTANCE_NAME = data.instance_name;
+            }
             const label = document.getElementById('wa-instance-label');
             if (label) label.innerText = INSTANCE_NAME;
-        }
-        await verificarEstadoWhatsApp();
-    } catch (e) {
+            }
+        
+            await verificarEstadoWhatsApp();
+        } 
+        
+        catch (e) {
         console.warn('Iniciando verificación de WhatsApp:', e);
         await verificarEstadoWhatsApp();
-    }
-}
+        }
 
-export function abrirModalWhatsApp() {
+    }
+
+    export function abrirModalWhatsApp() {
     document.getElementById('modal-whatsapp').classList.remove('hidden');
     verificarEstadoWhatsApp();
-}
+    }
 
-export function cerrarModalWhatsApp() {
+    export function cerrarModalWhatsApp() {
     document.getElementById('modal-whatsapp').classList.add('hidden');
-}
+    }
 
-export async function verificarEstadoWhatsApp() {
+    export async function verificarEstadoWhatsApp() {
     const statusText = document.getElementById('wa-status-text');
     const dotStatus = document.getElementById('wa-dot-status');
     if (statusText) {
