@@ -168,8 +168,9 @@ export async function guardarVenta(e) {
         // Inserción única del lote completo en Supabase
         await supabaseClient.from('cuotas').insert(cuotasRows);
         */
-                */
-       
+        
+        // 3. Generar Cuota 0 de Apartado y Cuotas Sucesivas de manera limpia
+                      
         if (totalInscritos + 1 >= 10) {
             await supabaseClient
                 .from('grupos')
