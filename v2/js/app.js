@@ -141,47 +141,8 @@ Object.assign(window, {
     // UI General
     cambiarVista,
     cerrarModalContrato,
-    cargarVersionGit,
-
-    // Scraping
-    ejecutarScrapingProductos
+    cargarVersionGit
 });
-
-// Función para ejecutar el scraping de productos desde la Edge Function en Supabase
-export async function ejecutarScrapingProductos() {
-    const btn = event.currentTarget;
-    const textoOriginal = btn.innerHTML;
-    btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Procesando Scraping...`;
-    btn.disabled = true;
-
-    try {
-        const urlFunction = 'https://nqjjnirfgnjrvrkswwqh.supabase.co/functions/v1/procesar-scraping';
-        
-        const response = await fetch(urlFunction, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({})
-        });
-
-        const resultado = await response.json();
-
-        if (response.ok) {
-            alert(`¡Scraping completado con éxito!\nRegistros procesados: ${resultado.resultados ? resultado.resultados.length : 'OK'}`);
-            if (typeof cargarCatalogoPublico === 'function') cargarCatalogoPublico();
-        } else {
-            alert(`Error en el servidor: ${resultado.error || 'No se pudo completar el proceso.'}`);
-        }
-    } catch (err) {
-        console.error('Error de red:', err);
-        alert('Ocurrió un error al conectar con la función de scraping.');
-    } finally {
-        btn.innerHTML = textoOriginal;
-        btn.disabled = false;
-        if (window.lucide) window.lucide.createIcons();
-    }
-}
 
 // Inicialización única de la aplicación y detección de parámetros desde el Catálogo
 window.addEventListener('DOMContentLoaded', async () => {
