@@ -1,5 +1,6 @@
 import { supabaseClient } from '../config/supabase.js';
 
+const CUPO_MAXIMO_GRUPO = 10;
 let ventasGrupoActual = [];
 
 export function abrirModalGrupos() {
@@ -12,26 +13,51 @@ export function cerrarModalGrupos() {
     document.getElementById('form-nuevo-grupo').reset();
 }
 
+export async function obtenerConteoVentasActivasPorGrupo() {
+    const { data, error } = await supabaseClient
+        .from('ventas')
+        .select('grupo')
+        .eq('estado', 'activa');
+
+    if (error) throw error;
+
+    const conteoPorGrupo = {};
+    (data || []).forEach(v => {
+        if (!v.grupo) return;
+        conteoPorGrupo[v.grupo] = (conteoPorGrupo[v.grupo] || 0) + 1;
+    });
+    return conteoPorGrupo;
+}
+
 export async function cargarGruposEnSelect() {
     const select = document.getElementById('grupo_select');
     select.innerHTML = '<option value="">Seleccione grupo activo...</option>';
-    const { data } = await supabaseClient
-        .from('grupos')
-        .select('grupo, activo')
-        .eq('activo', true)
-        .order('grupo');
 
-    if (data && data.length > 0) {
-        data.forEach(g => {
+    const [{ data: grupos }, conteoActivas] = await Promise.all([
+        supabaseClient
+            .from('grupos')
+            .select('grupo, activo')
+            .eq('activo', true)
+            .order('grupo'),
+        obtenerConteoVentasActivasPorGrupo()
+    ]);
+
+    const gruposDisponibles = (grupos || []).filter(
+        g => (conteoActivas[g.grupo] || 0) < CUPO_MAXIMO_GRUPO
+    );
+
+    if (gruposDisponibles.length > 0) {
+        gruposDisponibles.forEach(g => {
+            const inscritosActivos = conteoActivas[g.grupo] || 0;
             const opt = document.createElement('option');
             opt.value = g.grupo;
-            opt.textContent = g.grupo;
+            opt.textContent = `${g.grupo} (${inscritosActivos}/${CUPO_MAXIMO_GRUPO})`;
             select.appendChild(opt);
         });
     } else {
         const opt = document.createElement('option');
-        opt.value = "";
-        opt.textContent = "No hay grupos activos (Cree uno nuevo en Grupos)";
+        opt.value = '';
+        opt.textContent = 'No hay grupos activos con cupo disponible (Cree uno nuevo en Grupos)';
         select.appendChild(opt);
     }
 }
@@ -55,8 +81,11 @@ export async function guardarGrupo(e) {
 export async function cargarCatalogoGruposModal() {
     const contenedor = document.getElementById('lista-grupos-modal');
     contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Cargando...</p>';
-    const { data: grupos } = await supabaseClient.from('grupos').select('*').order('grupo');
-    const { data: ventas } = await supabaseClient.from('ventas').select('grupo');
+
+    const [{ data: grupos }, conteoActivas] = await Promise.all([
+        supabaseClient.from('grupos').select('*').order('grupo'),
+        obtenerConteoVentasActivasPorGrupo()
+    ]);
 
     if (!grupos || grupos.length === 0) {
         contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">No hay grupos creados.</p>';
@@ -65,23 +94,21 @@ export async function cargarCatalogoGruposModal() {
 
     contenedor.innerHTML = '';
     grupos.forEach(g => {
-        const inscritos = ventas ? ventas.filter(v => v.grupo === g.grupo).length : 0;
-        if (inscritos >= 10 && g.activo) {
-            supabaseClient.from('grupos').update({ activo: false }).eq('grupo', g.grupo).then();
-            g.activo = false;
-        }
+        const inscritosActivos = conteoActivas[g.grupo] || 0;
+        const cupoLleno = inscritosActivos >= CUPO_MAXIMO_GRUPO || !g.activo;
+
         const item = document.createElement('div');
         item.onclick = () => verUsuariosDeGrupo(g.grupo);
-        item.className = "flex justify-between items-center bg-slate-900 hover:bg-slate-950 border border-slate-700 hover:border-emerald-500/60 p-2.5 rounded-xl text-xs cursor-pointer transition";
+        item.className = 'flex justify-between items-center bg-slate-900 hover:bg-slate-950 border border-slate-700 hover:border-emerald-500/60 p-2.5 rounded-xl text-xs cursor-pointer transition';
         item.innerHTML = `
             <div>
                 <span class="font-bold text-white flex items-center gap-1.5">
                     ${g.grupo} <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400"></i>
                 </span>
-                <p class="text-slate-400 text-[10px]">Inscritos: ${inscritos}/10 (Toca para ver)</p>
+                <p class="text-slate-400 text-[10px]">Activos: ${inscritosActivos}/${CUPO_MAXIMO_GRUPO} (Toca para ver)</p>
             </div>
-            <span class="px-2 py-1 rounded font-semibold ${g.activo ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-rose-950 text-rose-400 border border-rose-800'}">
-                ${g.activo ? 'Activo' : 'Cupo Lleno'}
+            <span class="px-2 py-1 rounded font-semibold ${!cupoLleno ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-rose-950 text-rose-400 border border-rose-800'}">
+                ${!cupoLleno ? 'Activo' : 'Cupo Lleno'}
             </span>
         `;
         contenedor.appendChild(item);
@@ -114,7 +141,8 @@ export async function verUsuariosDeGrupo(nombreGrupo) {
     }
 
     ventasGrupoActual = data || [];
-    document.getElementById('subtitulo-grupo-usuarios').innerText = `${ventasGrupoActual.length} de 10 cupos ocupados`;
+    const totalActivos = ventasGrupoActual.filter(v => v.estado === 'activa').length;
+    document.getElementById('subtitulo-grupo-usuarios').innerText = `${totalActivos} de ${CUPO_MAXIMO_GRUPO} cupos activos`;
 
     if (ventasGrupoActual.length === 0) {
         contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-6">Aún no hay participantes inscritos en este grupo.</p>';
@@ -130,7 +158,7 @@ export async function verUsuariosDeGrupo(nombreGrupo) {
 
         const card = document.createElement('div');
         card.onclick = () => abrirFichaParticipante(index);
-        card.className = "bg-slate-900 hover:bg-slate-950 border border-slate-700 hover:border-sky-500/60 p-3 rounded-xl flex justify-between items-center cursor-pointer transition";
+        card.className = 'bg-slate-900 hover:bg-slate-950 border border-slate-700 hover:border-sky-500/60 p-3 rounded-xl flex justify-between items-center cursor-pointer transition';
         card.innerHTML = `
             <div class="space-y-0.5">
                 <div class="flex items-center gap-2">

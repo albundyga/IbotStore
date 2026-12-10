@@ -1,7 +1,10 @@
 import { supabaseClient } from '../config/supabase.js';
 import { obtenerCatalogoProductos } from './productos.js';
+import { obtenerConteoVentasActivasPorGrupo } from './grupos.js';
 import { generarContratoPDF } from '../services/pdfContrato.js';
 import { enviarMensajeWhatsAppAPI, enviarDocumentoWhatsAppAPI } from '../services/whatsapp.js';
+
+const CUPO_MAXIMO_GRUPO = 10;
 
 export async function actualizarContadorInscripciones() {
     try {
@@ -9,6 +12,8 @@ export async function actualizarContadorInscripciones() {
             .from('clientes')
             .select('id')
             .eq('admitido', false);
+
+        if (error) throw error;
 
         const badge = document.getElementById('badge-por-admitir');
         if (!badge) return;
@@ -29,44 +34,51 @@ export async function abrirModalInscripciones() {
     const contenedor = document.getElementById('lista-inscripciones-pendientes');
     if (!contenedor) return;
 
-    contenedor.innerHTML = `<p class="text-center text-xs text-slate-500 py-6">Cargando solicitudes y grupos...</p>`;
+    contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-6">Cargando solicitudes y grupos...</p>';
 
     try {
-        const { data: gruposActivos } = await supabaseClient
-            .from('grupos')
-            .select('grupo')
-            .eq('activo', true)
-            .order('grupo');
-
-        const { data: ventas, error } = await supabaseClient
-            .from('ventas')
-            .select(`
-                id,
-                grupo,
-                numero_orden_entrega,
-                precio_acordado,
-                cantidad_cuotas,
-                valor_cuota,
-                frecuencia,
-                fecha_inicio,
-                producto_id,
-                clientes (id, nombre_completo, cedula, telefono_whatsapp, direccion, email, admitido)
-            `)
-            .eq('estado', 'por_aprobar');
+        const [{ data: gruposActivos }, conteoActivas, { data: ventas, error }] = await Promise.all([
+            supabaseClient
+                .from('grupos')
+                .select('grupo, activo')
+                .eq('activo', true)
+                .order('grupo'),
+            obtenerConteoVentasActivasPorGrupo(),
+            supabaseClient
+                .from('ventas')
+                .select(`
+                    id,
+                    grupo,
+                    numero_orden_entrega,
+                    precio_acordado,
+                    cantidad_cuotas,
+                    valor_cuota,
+                    frecuencia,
+                    fecha_inicio,
+                    producto_id,
+                    clientes (id, nombre_completo, cedula, telefono_whatsapp, direccion, email, admitido)
+                `)
+                .eq('estado', 'por_aprobar')
+        ]);
 
         if (error) throw error;
 
         const pendientes = ventas ? ventas.filter(v => v.clientes && v.clientes.admitido === false) : [];
 
         if (pendientes.length === 0) {
-            contenedor.innerHTML = `<p class="text-center text-xs text-slate-500 py-6">No hay solicitudes de inscripción pendientes.</p>`;
+            contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-6">No hay solicitudes de inscripción pendientes.</p>';
             return;
         }
 
-        let opcionesGrupos = '<option value="">Seleccione grupo de destino...</option>';
-        if (gruposActivos && gruposActivos.length > 0) {
-            gruposActivos.forEach(g => {
-                opcionesGrupos += `<option value="${g.grupo}">${g.grupo}</option>`;
+        const gruposConCupo = (gruposActivos || []).filter(
+            g => (conteoActivas[g.grupo] || 0) < CUPO_MAXIMO_GRUPO
+        );
+
+        let opcionesGrupos = '<option value="">Seleccione grupo con cupo disponible...</option>';
+        if (gruposConCupo.length > 0) {
+            gruposConCupo.forEach(g => {
+                const activos = conteoActivas[g.grupo] || 0;
+                opcionesGrupos += `<option value="${g.grupo}">${g.grupo} (${activos}/${CUPO_MAXIMO_GRUPO})</option>`;
             });
         }
 
@@ -74,7 +86,7 @@ export async function abrirModalInscripciones() {
         pendientes.forEach(v => {
             const cli = v.clientes;
             const card = document.createElement('div');
-            card.className = "bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2.5";
+            card.className = 'bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2.5';
             card.innerHTML = `
                 <div class="flex justify-between items-start">
                     <div>
@@ -108,10 +120,9 @@ export async function abrirModalInscripciones() {
             `;
             contenedor.appendChild(card);
         });
-
     } catch (err) {
         console.error('Error cargando inscripciones:', err);
-        contenedor.innerHTML = `<p class="text-center text-xs text-rose-400 py-6">Error al cargar las solicitudes.</p>`;
+        contenedor.innerHTML = '<p class="text-center text-xs text-rose-400 py-6">Error al cargar las solicitudes.</p>';
     }
 }
 
@@ -162,24 +173,24 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
         const fechaInicio = ventaInfo.fecha_inicio;
         const productoId = ventaInfo.producto_id;
 
-        // 2. Marcar cliente como admitido (true)
+        // 2. Activar la venta primero (el trigger en Supabase valida cupo < 10 y cierra el grupo al llegar a 10)
+        const { error: errVenta } = await supabaseClient
+            .from('ventas')
+            .update({
+                estado: 'activa',
+                grupo: grupoSeleccionado
+            })
+            .eq('id', ventaId);
+
+        if (errVenta) throw errVenta;
+
+        // 3. Marcar cliente como admitido (true)
         const { error: errCli } = await supabaseClient
             .from('clientes')
             .update({ admitido: true })
             .eq('id', clienteId);
 
         if (errCli) throw errCli;
-        
-        // 3. Activar la venta, cambiar su estado a 'activa' y actualizar el grupo definitivo
-        const { error: errVenta } = await supabaseClient
-            .from('ventas')
-            .update({ 
-                estado: 'activa',
-                grupo: grupoSeleccionado 
-            })
-            .eq('id', ventaId);
-
-        if (errVenta) throw errVenta;
 
         // 4. Generar las cuotas automáticamente si aún no estaban creadas
         const { data: cuotasExistentes } = await supabaseClient
@@ -188,11 +199,11 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
             .eq('venta_id', ventaId);
 
         if (!cuotasExistentes || cuotasExistentes.length === 0) {
-            let cuotasRows = [];
-            let fechaBase = new Date(fechaInicio + 'T00:00:00');
+            const cuotasRows = [];
+            const fechaBase = new Date(fechaInicio + 'T00:00:00');
 
             for (let i = 1; i <= cantCuotas; i++) {
-                let fechaVenc = new Date(fechaBase);
+                const fechaVenc = new Date(fechaBase);
                 if (frecuencia.toLowerCase().includes('quincenal')) {
                     fechaVenc.setDate(fechaBase.getDate() + (15 * (i - 1)));
                 } else if (frecuencia.toLowerCase().includes('mensual')) {
@@ -212,7 +223,6 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
             await supabaseClient.from('cuotas').insert(cuotasRows);
         }
 
-        // Obtener nombre del modelo de producto
         const prodObj = obtenerCatalogoProductos().find(p => p.id == productoId);
         const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
 
