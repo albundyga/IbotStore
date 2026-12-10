@@ -62,7 +62,6 @@ export async function cargarPagosPorAprobar() {
                 <p class="text-slate-400 text-[11px]">No hay pagos pendientes de aprobación manual.</p>
             </div>
         `;
-        actualizarContadorAprobaciones();
         return;
     }
 
@@ -73,7 +72,7 @@ export async function cargarPagosPorAprobar() {
         const prod = venta.productos ? venta.productos.modelo : 'N/D';
 
         const card = document.createElement('div');
-        card.className = "bg-slate-900 border border-amber-700/50 p-3.5 rounded-xl space-y-2.5 shadow";
+        card.className = 'bg-slate-900 border border-amber-700/50 p-3.5 rounded-xl space-y-2.5 shadow';
         card.innerHTML = `
             <div class="flex justify-between items-start border-b border-slate-800 pb-2">
                 <div>
@@ -116,7 +115,6 @@ export async function cargarPagosPorAprobar() {
         contenedor.appendChild(card);
     });
     window.lucide.createIcons();
-    actualizarContadorAprobaciones();
 }
 
 export async function aprobarPagoManual(cuotaId, telefono, nombreCliente, numCuota, monto, metodo, ref) {
@@ -143,8 +141,11 @@ export async function aprobarPagoManual(cuotaId, telefono, nombreCliente, numCuo
         alert('✅ Pago aprobado y cuota acreditada.');
     }
 
-    cargarPagosPorAprobar();
-    cargarCuotasPendientes();
+    await Promise.all([
+        cargarPagosPorAprobar(),
+        cargarCuotasPendientes(),
+        actualizarContadorAprobaciones()
+    ]);
 }
 
 export async function rechazarPagoManual(cuotaId, telefono, nombreCliente, numCuota, ref) {
@@ -172,8 +173,10 @@ export async function rechazarPagoManual(cuotaId, telefono, nombreCliente, numCu
         alert('Reporte rechazado. La cuota volvió a estar disponible para reportar.');
     }
 
-    cargarPagosPorAprobar();
-    cargarCuotasPendientes();
+    await Promise.all([
+        cargarPagosPorAprobar(),
+        actualizarContadorAprobaciones()
+    ]);
 }
 
 export async function cargarCuotasPendientes() {
@@ -217,7 +220,7 @@ export async function cargarCuotasPendientes() {
         const tCon = `✅ *IbotStore - Pago Recibido*\n\nHola *${cliente.nombre_completo}*, confirmamos recibido el pago de tu cuota N° *${cuota.numero_cuota}* por *$${cuota.monto_esperado}*.\n¡Gracias por tu puntualidad!`;
 
         const card = document.createElement('div');
-        card.className = "bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md space-y-2";
+        card.className = 'bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md space-y-2';
         card.innerHTML = `
             <div class="flex justify-between items-center border-b border-slate-700/50 pb-2">
                 <span class="text-xs bg-emerald-950/80 text-emerald-300 border border-emerald-800/60 px-2 py-0.5 rounded-md font-semibold flex items-center gap-1">
@@ -229,7 +232,7 @@ export async function cargarCuotasPendientes() {
                 <div>
                     <div class="flex items-center gap-1.5">
                         <span class="text-xs text-emerald-400 font-semibold">Cuota ${cuota.numero_cuota}</span>
-                        ${enRevision ? `<span class="text-[9px] bg-amber-950 text-amber-300 border border-amber-700 px-1.5 py-0.2 rounded font-bold">En Revisión</span>` : ''}
+                        ${enRevision ? '<span class="text-[9px] bg-amber-950 text-amber-300 border border-amber-700 px-1.5 py-0.2 rounded font-bold">En Revisión</span>' : ''}
                     </div>
                     <h3 class="font-bold text-base text-white mt-0.5">${cliente.nombre_completo}</h3>
                     <p class="text-xs text-slate-400">Cédula: ${cliente.cedula || 'N/D'} | Prod: ${producto ? producto.modelo : 'N/D'}</p>
@@ -256,7 +259,6 @@ export async function cargarCuotasPendientes() {
         contenedor.appendChild(card);
     });
     window.lucide.createIcons();
-    actualizarContadorAprobaciones();
 }
 
 export async function marcarPagada(cuotaId) {
@@ -270,5 +272,5 @@ export async function marcarPagada(cuotaId) {
         })
         .eq('id', cuotaId);
     if (error) alert('Error: ' + error.message);
-    else cargarCuotasPendientes();
+    else await cargarCuotasPendientes();
 }

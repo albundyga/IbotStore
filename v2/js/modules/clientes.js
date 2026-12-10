@@ -49,7 +49,7 @@ export async function buscarClienteFiltro() {
     contenedor.innerHTML = '';
     data.forEach(cliente => {
         const card = document.createElement('div');
-        card.className = "bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2";
+        card.className = 'bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2';
 
         const telCodificado = encodeURIComponent(cliente.telefono_whatsapp);
         const contratosUrls = (cliente.ventas || []).map(v => v.contrato_pdf).filter(Boolean).join(',');
@@ -70,12 +70,9 @@ export async function buscarClienteFiltro() {
                             <span>Cuotas pendientes: ${cuotasPendientes}</span>
                         </div>
                         <p class="text-slate-300">Producto: ${prodModelo}</p>
-                        <a 
-                        href="./cliente.html?tel=${telCodificado}" target="_blank" class="text-sky-400 hover:underline text-[10px] block mt-1">
+                        <a href="./cliente.html?tel=${telCodificado}" target="_blank" class="text-sky-400 hover:underline text-[10px] block mt-1">
                             🔗 Ver portal del cliente
                         </a>
-                        
-                            
                         ${linkContrato}
                     </div>
                 `;
@@ -112,14 +109,12 @@ export async function eliminarClienteCompleto(clienteId, fotoUrl, contratosUrls 
     if (!confirm('¿Estás seguro de eliminar este cliente y todos sus datos asociados (ventas, cuotas, fotos y contratos)?')) return;
 
     try {
-        // 1. Borrar foto de cédula en Storage
         if (fotoUrl) {
             const partesUrl = fotoUrl.split('/');
             const nombreArchivo = partesUrl[partesUrl.length - 1];
             await supabaseClient.storage.from('cedulas').remove([nombreArchivo]);
         }
 
-        // 2. Borrar contratos PDF asociados en Storage
         if (contratosUrls) {
             const listaContratos = contratosUrls.split(',').filter(Boolean);
             const archivosContratos = listaContratos.map(url => url.split('/').pop());
@@ -128,7 +123,6 @@ export async function eliminarClienteCompleto(clienteId, fotoUrl, contratosUrls 
             }
         }
 
-        // 3. Borrar cliente (CASCADE elimina ventas y cuotas)
         const { error } = await supabaseClient
             .from('clientes')
             .delete()
@@ -137,9 +131,11 @@ export async function eliminarClienteCompleto(clienteId, fotoUrl, contratosUrls 
         if (error) throw error;
 
         alert('Cliente y datos asociados eliminados correctamente.');
-        buscarClienteFiltro();
-        actualizarContadorAprobaciones();
-
+        const inputBusqueda = document.getElementById('input-buscar-cliente');
+        if (inputBusqueda && inputBusqueda.value.trim().length >= 2) {
+            await buscarClienteFiltro();
+        }
+        await actualizarContadorAprobaciones();
     } catch (err) {
         alert('Error al eliminar el cliente: ' + err.message);
     }
