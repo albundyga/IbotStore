@@ -130,6 +130,7 @@ export async function guardarVenta(e) {
 
         /*
         // 3. Generar cuotas de manera única y limpia (Cuota 0 de Apartado + Cuotas Sucesivas)
+        
         let cuotasRows = [];
         let fechaBase = new Date(fechaInicio + 'T00:00:00');
         
@@ -168,6 +169,8 @@ export async function guardarVenta(e) {
         await supabaseClient.from('cuotas').insert(cuotasRows);
         */
         
+        // 3. Generar Cuota 0 de Apartado y Cuotas Sucesivas de manera limpia
+                      
         if (totalInscritos + 1 >= 10) {
             await supabaseClient
                 .from('grupos')
