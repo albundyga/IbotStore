@@ -1,6 +1,5 @@
 import { supabaseClient } from '../config/supabase.js';
 import { obtenerCatalogoProductos } from './productos.js';
-import { cargarGruposEnSelect } from './grupos.js';
 import { generarContratoPDF } from '../services/pdfContrato.js';
 import { enviarMensajeWhatsAppAPI, enviarDocumentoWhatsAppAPI } from '../services/whatsapp.js';
 import { cambiarVista } from '../utils/ui.js';
@@ -55,29 +54,14 @@ export async function guardarVenta(e) {
     }
 
     try {
-        const { data: ventasActuales } = await supabaseClient
-            .from('ventas')
-            .select('id')
-            .eq('grupo', grupoSeleccionado);
-        const totalInscritos = ventasActuales ? ventasActuales.length : 0;
-
-        if (totalInscritos >= 10) {
-            alert('Este grupo ya alcanzó su cupo máximo de 10 personas y ha sido cerrado.');
-            cargarGruposEnSelect();
-            return;
-        }
-
-        // Obtener el producto seleccionado y extraer su ApartadoDeCupo de forma segura
         const prodObj = obtenerCatalogoProductos().find(p => p.id == productoId);
         const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
-        const valorApartadoCrudo = prodObj ? (prodObj.ApartadoDeCupo ?? prodObj.apartado_de_cupo ?? 0) : 0;
-        const montoApartado = parseFloat(valorApartadoCrudo) || 0.00;
 
         let fotoUrl = '';
         if (inputFile.files && inputFile.files[0]) {
             const archivo = inputFile.files[0];
 
-            const cedulaLimpia = String(cedula).replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+            const cedulaLimpia = String(cedula).replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
             const extension = archivo.name.split('.').pop() || 'jpg';
             const nombreArchivo = `${cedulaLimpia}_${Date.now()}.${extension}`;
 
@@ -86,8 +70,7 @@ export async function guardarVenta(e) {
                 .upload(nombreArchivo, archivo, { upsert: true });
 
             if (uploadError) {
-                alert('Error al subir la foto de la cédula: ' + uploadError.message);
-                return;
+                throw new Error('Error al subir la foto de la cédula: ' + uploadError.message);
             }
             const { data: publicURL } = supabaseClient.storage.from('cedulas').getPublicUrl(nombreArchivo);
             fotoUrl = publicURL.publicUrl;
@@ -109,7 +92,7 @@ export async function guardarVenta(e) {
             .single();
         if (errCliente) throw errCliente;
 
-        // 2. Insertar Venta
+        // 2. Insertar Venta activa (el trigger en Supabase valida el cupo de 10 y cierra el grupo al llegar a 10)
         const { data: ventaData, error: errVenta } = await supabaseClient
             .from('ventas')
             .insert([{
@@ -128,57 +111,7 @@ export async function guardarVenta(e) {
             .single();
         if (errVenta) throw errVenta;
 
-        /*
-        // 3. Generar cuotas de manera única y limpia (Cuota 0 de Apartado + Cuotas Sucesivas)
-        
-        let cuotasRows = [];
-        let fechaBase = new Date(fechaInicio + 'T00:00:00');
-        
-        // Registrar Cuota 0 (Inscripción / Apartado) si el monto es mayor a cero
-        if (montoApartado > 0) {
-            cuotasRows.push({
-                venta_id: ventaData.id,
-                numero_cuota: 0,
-                monto_esperado: montoApartado,
-                fecha_vencimiento: fechaInicio,
-                pagada: false
-            });
-        }
-        
-        // Ciclo de cuotas regulares (1 a N)
-        for (let i = 1; i <= cantCuotas; i++) {
-            let fechaVenc = new Date(fechaBase);
-            if (frecuencia.toLowerCase().includes('quincenal')) {
-                fechaVenc.setDate(fechaBase.getDate() + (15 * (i - 1)));
-            } else if (frecuencia.toLowerCase().includes('mensual')) {
-                fechaVenc.setMonth(fechaBase.getMonth() + (i - 1));
-            } else {
-                fechaVenc.setDate(fechaBase.getDate() + (7 * (i - 1)));
-            }
-
-            cuotasRows.push({
-                venta_id: ventaData.id,
-                numero_cuota: i,
-                monto_esperado: valorCuota,
-                fecha_vencimiento: fechaVenc.toISOString().split('T')[0],
-                pagada: false
-            });
-        }
-
-        // Inserción única del lote completo en Supabase
-        await supabaseClient.from('cuotas').insert(cuotasRows);
-        */
-        
-        // 3. Generar Cuota 0 de Apartado y Cuotas Sucesivas de manera limpia
-                      
-        if (totalInscritos + 1 >= 10) {
-            await supabaseClient
-                .from('grupos')
-                .update({ activo: false })
-                .eq('nombre_grupo', grupoSeleccionado);
-        }
-
-        // 4. Generar el PDF nativo con jsPDF
+        // 3. Generar el PDF nativo con jsPDF
         const { pdfBase64Limpio, pdfBlob } = generarContratoPDF({
             nombre,
             cedula,
@@ -193,7 +126,7 @@ export async function guardarVenta(e) {
             fechaInicio
         });
 
-        // 5. Subir el PDF al bucket 'contratos' en Supabase Storage y guardar URL en 'ventas'
+        // 4. Subir el PDF al bucket 'contratos' en Supabase Storage y guardar URL en 'ventas'
         try {
             const nombreArchivoPdf = `${Date.now()}_Contrato_${nombre.replace(/\s+/g, '_')}.pdf`;
             const { error: errUploadPdf } = await supabaseClient.storage
@@ -218,13 +151,13 @@ export async function guardarVenta(e) {
             console.warn('Aviso al guardar copia en Storage:', storageErr);
         }
 
-        // 6. Mensaje de Bienvenida exacto
+        // 5. Mensaje de Bienvenida exacto
         const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://albundyga.github.io/IbotStore/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
 
-        // 7. Enviar Mensaje de Bienvenida por WhatsApp (en modo silencioso)
+        // 6. Enviar Mensaje de Bienvenida por WhatsApp (en modo silencioso)
         await enviarMensajeWhatsAppAPI(telefono, mensajeBienvenida, 'bienvenida_venta', true);
 
-        // 8. Enviar PDF por WhatsApp vía Evolution API
+        // 7. Enviar PDF por WhatsApp vía Evolution API
         const pdfEnviado = await enviarDocumentoWhatsAppAPI(
             telefono,
             pdfBase64Limpio,
@@ -233,9 +166,9 @@ export async function guardarVenta(e) {
         );
 
         if (pdfEnviado) {
-            alert('✅ Venta guardada. Cuota 0 generada sin duplicidad, contrato archivado y enviado por WhatsApp.');
+            alert('✅ Venta guardada, contrato archivado y enviado por WhatsApp.');
         } else {
-            alert('⚠️ Venta guardada y cuota 0 creada, pero hubo un problema enviando el PDF por WhatsApp.');
+            alert('⚠️ Venta guardada, pero hubo un problema enviando el PDF por WhatsApp.');
         }
 
         // Limpiar formulario y volver a la lista
