@@ -1,26 +1,32 @@
 import { supabaseClient } from '../config/supabase.js';
 
 let INSTANCE_NAME = 'ibotstore';
-let whatsappConfigId = null;
+
+function normalizarTelefono(telefono) {
+    let numeroLimpio = String(telefono || '').replace(/\D/g, '');
+    if (numeroLimpio.startsWith('0')) {
+        numeroLimpio = '58' + numeroLimpio.substring(1);
+    }
+    return numeroLimpio;
+}
 
 export async function inicializarConfigWhatsApp() {
     try {
         const { data } = await supabaseClient
             .from('whatsapp_config')
-            .select('*')
+            .select('instance_name, is_connected')
             .limit(1)
             .single();
 
-        if (data) {
-            whatsappConfigId = data.id;
+        if (data && data.instance_name) {
             INSTANCE_NAME = data.instance_name;
             const label = document.getElementById('wa-instance-label');
             if (label) label.innerText = INSTANCE_NAME;
         }
-        verificarEstadoWhatsApp();
+        await verificarEstadoWhatsApp();
     } catch (e) {
         console.warn('Iniciando verificación de WhatsApp:', e);
-        verificarEstadoWhatsApp();
+        await verificarEstadoWhatsApp();
     }
 }
 
@@ -73,13 +79,6 @@ export async function verificarEstadoWhatsApp() {
             if (dotStatus) dotStatus.className = 'w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5';
         }
 
-        if (whatsappConfigId) {
-            await supabaseClient
-                .from('whatsapp_config')
-                .update({ is_connected: conectado, updated_at: new Date().toISOString() })
-                .eq('id', whatsappConfigId);
-        }
-
         return conectado;
     } catch (err) {
         console.error('Error verificando estado vía Edge Function:', err);
@@ -114,7 +113,7 @@ export async function cargarQRWhatsApp() {
             placeholder.classList.add('hidden');
         } else if (data?.instance?.state === 'open' || data?.state === 'open') {
             placeholder.innerText = '✅ ¡WhatsApp ya está conectado y activo!';
-            verificarEstadoWhatsApp();
+            await verificarEstadoWhatsApp();
         } else {
             placeholder.innerText = 'No se recibió código QR. Verifica la instancia en AWS.';
         }
@@ -125,29 +124,19 @@ export async function cargarQRWhatsApp() {
 }
 
 export async function enviarMensajeWhatsAppAPI(telefono, texto, tipo = 'recordatorio_cuota', silencioso = false) {
-    let numeroLimpio = telefono.replace(/\D/g, '');
-    if (numeroLimpio.startsWith('0')) {
-        numeroLimpio = '58' + numeroLimpio.substring(1);
-    }
+    const numeroLimpio = normalizarTelefono(telefono);
 
     try {
         const { data, error } = await supabaseClient.functions.invoke('evolution-proxy', {
             body: {
                 action: 'sendText',
                 number: numeroLimpio,
-                text: texto
+                text: texto,
+                tipo: tipo
             }
         });
 
         const exito = !error && !data?.error;
-
-        await supabaseClient.from('whatsapp_logs').insert([{
-            cliente_telefono: numeroLimpio,
-            mensaje: texto,
-            tipo: tipo,
-            estado: exito ? 'enviado' : 'error',
-            respuesta_api: data || error
-        }]);
 
         if (exito) {
             if (!silencioso) alert('✅ Mensaje enviado automáticamente por WhatsApp.');
@@ -165,10 +154,7 @@ export async function enviarMensajeWhatsAppAPI(telefono, texto, tipo = 'recordat
 }
 
 export async function enviarDocumentoWhatsAppAPI(telefono, base64, fileName, caption) {
-    let numeroLimpio = telefono.replace(/\D/g, '');
-    if (numeroLimpio.startsWith('0')) {
-        numeroLimpio = '58' + numeroLimpio.substring(1);
-    }
+    const numeroLimpio = normalizarTelefono(telefono);
 
     const { data, error } = await supabaseClient.functions.invoke('evolution-proxy', {
         body: {
@@ -176,21 +162,12 @@ export async function enviarDocumentoWhatsAppAPI(telefono, base64, fileName, cap
             number: numeroLimpio,
             media: base64,
             fileName: fileName,
-            caption: caption
+            caption: caption,
+            tipo: 'contrato_pdf'
         }
     });
 
-    const exito = !error && !data?.error;
-
-    await supabaseClient.from('whatsapp_logs').insert([{
-        cliente_telefono: numeroLimpio,
-        mensaje: caption,
-        tipo: 'contrato_pdf',
-        estado: exito ? 'enviado' : 'error',
-        respuesta_api: data || error
-    }]);
-
-    return exito;
+    return !error && !data?.error;
 }
 
 export async function probarEnvioWhatsApp() {
