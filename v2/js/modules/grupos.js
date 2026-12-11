@@ -2,6 +2,8 @@ import { supabaseClient } from '../config/supabase.js';
 
 const CUPO_MAXIMO_GRUPO = 10;
 let ventasGrupoActual = [];
+let ventaFichaActual = null;
+let clienteFichaActual = null;
 
 export function abrirModalGrupos() {
     document.getElementById('modal-grupos').classList.remove('hidden');
@@ -180,24 +182,19 @@ export function cerrarModalGrupoUsuarios() {
     document.getElementById('modal-grupo-usuarios').classList.add('hidden');
 }
 
-// --- NIVEL 2: FICHA COMPLETA DEL PARTICIPANTE, FOTO CÉDULA Y CONTRATO PDF ---
-export function abrirFichaParticipante(indexVenta) {
-    const venta = ventasGrupoActual[indexVenta];
-    if (!venta) return;
-
-    const c = venta.clientes || {};
-    const prod = venta.productos ? venta.productos.modelo : 'N/D';
-    const cuotas = venta.cuotas || [];
-    const pagadas = cuotas.filter(q => q.pagada).length;
-    const pendientes = cuotas.length - pagadas;
+function renderizarFichaEnModal(cliente, venta, accionCuotasHtml = '') {
+    const c = cliente || {};
+    const v = venta || null;
+    const prod = v?.productos ? v.productos.modelo : 'N/D';
 
     const contenedor = document.getElementById('contenido-ficha-cliente');
+    if (!contenedor) return;
 
     const bloqueFoto = c.foto_cedula
         ? `<div class="bg-slate-900 border border-slate-700 p-2 rounded-xl space-y-1.5">
                <span class="text-[11px] font-semibold text-slate-300 block">Documento de Identidad (Cédula):</span>
                <a href="${c.foto_cedula}" target="_blank" title="Toca para ampliar imagen">
-                   <img src="${c.foto_cedula}" alt="Cédula de ${c.nombre_completo}" class="w-full max-h-48 object-contain rounded-lg border border-slate-800 bg-black">
+                   <img src="${c.foto_cedula}" alt="Cédula de ${c.nombre_completo || 'Participante'}" class="w-full max-h-48 object-contain rounded-lg border border-slate-800 bg-black">
                </a>
                <a href="${c.foto_cedula}" target="_blank" class="text-[10px] text-sky-400 hover:underline block text-center">🔍 Abrir foto en tamaño completo</a>
            </div>`
@@ -205,22 +202,38 @@ export function abrirFichaParticipante(indexVenta) {
                Sin foto de cédula adjunta en el expediente.
            </div>`;
 
-    const bloqueContrato = venta.contrato_pdf
-        ? `<a href="${venta.contrato_pdf}" target="_blank" class="w-full bg-emerald-950/70 hover:bg-emerald-900/90 border border-emerald-700 text-emerald-300 font-bold py-2.5 rounded-xl transition flex items-center justify-center gap-2 text-xs">
+    const bloqueContrato = v?.contrato_pdf
+        ? `<a href="${v.contrato_pdf}" target="_blank" class="w-full bg-emerald-950/70 hover:bg-emerald-900/90 border border-emerald-700 text-emerald-300 font-bold py-2.5 rounded-xl transition flex items-center justify-center gap-2 text-xs">
                <i data-lucide="file-text" class="w-4 h-4"></i> Ver / Descargar Contrato PDF
            </a>`
         : `<div class="bg-slate-900/60 border border-dashed border-slate-700 p-2.5 rounded-xl text-center text-[10px] text-slate-500">
                Contrato PDF no archivado en la nube para esta venta.
            </div>`;
 
+    const encabezadoPlan = v
+        ? `<span class="text-[10px] uppercase tracking-wider text-emerald-400 font-bold">${v.grupo || 'Sin grupo'} • Orden #${v.numero_orden_entrega ?? 'N/D'}</span>`
+        : `<span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Expediente del Cliente</span>`;
+
+    const resumenPlan = v
+        ? `<div class="bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-1.5 text-[11px]">
+               <span class="font-bold text-slate-300 block border-b border-slate-800 pb-1">Resumen del Plan Adquirido</span>
+               <div class="flex justify-between"><span class="text-slate-400">Equipo:</span><strong class="text-white">${prod}</strong></div>
+               <div class="flex justify-between"><span class="text-slate-400">Precio Total:</span><strong class="text-emerald-400">$${v.precio_acordado ?? 'N/D'}</strong></div>
+               <div class="flex justify-between"><span class="text-slate-400">Plan de Pago:</span><strong class="text-white">${v.cantidad_cuotas ?? 'N/D'} cuotas de $${v.valor_cuota ?? 'N/D'} (${v.frecuencia || 'N/D'})</strong></div>
+               <div class="flex justify-between"><span class="text-slate-400">Fecha de Inicio:</span><strong class="text-white">${v.fecha_inicio || 'N/D'}</strong></div>
+           </div>`
+        : `<div class="bg-slate-900/60 border border-slate-700 p-3 rounded-xl text-[11px] text-slate-400">
+               Sin ventas registradas asociadas a este cliente.
+           </div>`;
+
     contenedor.innerHTML = `
         <div class="bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2">
             <div class="flex justify-between items-start border-b border-slate-800 pb-2">
                 <div>
-                    <span class="text-[10px] uppercase tracking-wider text-emerald-400 font-bold">${venta.grupo} • Orden #${venta.numero_orden_entrega}</span>
+                    ${encabezadoPlan}
                     <h4 class="text-sm font-bold text-white mt-0.5">${c.nombre_completo || 'N/D'}</h4>
                 </div>
-                <a href="https://api.whatsapp.com/send?phone=${c.telefono_whatsapp}" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold">
+                <a href="https://api.whatsapp.com/send?phone=${c.telefono_whatsapp || ''}" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold">
                     WhatsApp
                 </a>
             </div>
@@ -235,67 +248,93 @@ export function abrirFichaParticipante(indexVenta) {
 
         ${bloqueFoto}
         ${bloqueContrato}
+        ${resumenPlan}
+        ${accionCuotasHtml}
+    `;
 
-        <div class="bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-1.5 text-[11px]">
-            <span class="font-bold text-slate-300 block border-b border-slate-800 pb-1">Resumen del Plan Adquirido</span>
-            <div class="flex justify-between"><span class="text-slate-400">Equipo:</span><strong class="text-white">${prod}</strong></div>
-            <div class="flex justify-between"><span class="text-slate-400">Precio Total:</span><strong class="text-emerald-400">$${venta.precio_acordado}</strong></div>
-            <div class="flex justify-between"><span class="text-slate-400">Plan de Pago:</span><strong class="text-white">${venta.cantidad_cuotas} cuotas de $${venta.valor_cuota} (${venta.frecuencia})</strong></div>
-            <div class="flex justify-between"><span class="text-slate-400">Fecha de Inicio:</span><strong class="text-white">${venta.fecha_inicio}</strong></div>
-        </div>
+    document.getElementById('modal-ficha-cliente').classList.remove('hidden');
+    window.lucide?.createIcons?.();
+}
 
-        <button onclick="abrirHistorialCuotasParticipante(${indexVenta})" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-xs">
+// --- NIVEL 2: FICHA COMPLETA DEL PARTICIPANTE, FOTO CÉDULA Y CONTRATO PDF ---
+export function abrirFichaParticipante(indexVenta) {
+    const venta = ventasGrupoActual[indexVenta];
+    if (!venta) return;
+
+    const c = venta.clientes || {};
+    const cuotas = venta.cuotas || [];
+    const pagadas = cuotas.filter(q => q.pagada).length;
+    const pendientes = cuotas.length - pagadas;
+
+    const botonCuotas = `
+        <button type="button" onclick="abrirHistorialCuotasParticipante(${indexVenta})" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-xs">
             <i data-lucide="receipt" class="w-4 h-4"></i> Revisar Cuotas (${pagadas} Pagadas / ${pendientes} Pendientes)
         </button>
     `;
 
-    document.getElementById('modal-ficha-cliente').classList.remove('hidden');
-    window.lucide.createIcons();
+    renderizarFichaEnModal(c, venta, botonCuotas);
+}
+
+export function abrirFichaClienteDesdeData(cliente, venta = null) {
+    if (!cliente) return;
+
+    clienteFichaActual = cliente;
+    ventaFichaActual = venta || (cliente.ventas && cliente.ventas[0]) || null;
+
+    const cuotas = ventaFichaActual?.cuotas || [];
+    const pagadas = cuotas.filter(q => q.pagada).length;
+    const pendientes = cuotas.length - pagadas;
+
+    const botonCuotas = ventaFichaActual
+        ? `<button type="button" onclick="abrirHistorialCuotasDesdeData()" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-xs">
+               <i data-lucide="receipt" class="w-4 h-4"></i> Revisar Cuotas (${pagadas} Pagadas / ${pendientes} Pendientes)
+           </button>`
+        : '';
+
+    renderizarFichaEnModal(clienteFichaActual, ventaFichaActual, botonCuotas);
 }
 
 export function cerrarModalFichaCliente() {
     document.getElementById('modal-ficha-cliente').classList.add('hidden');
 }
 
-// --- NIVEL 3: HISTORIAL DE CUOTAS PAGADAS (CON DETALLES) Y PENDIENTES ---
-export function abrirHistorialCuotasParticipante(indexVenta) {
-    const venta = ventasGrupoActual[indexVenta];
+function pintarHistorialEnModal(cliente, venta) {
     if (!venta) return;
 
-    const cliente = venta.clientes || {};
+    const c = cliente || venta.clientes || {};
     const cuotasOrdenadas = [...(venta.cuotas || [])].sort((a, b) => a.numero_cuota - b.numero_cuota);
-    const pagadas = cuotasOrdenadas.filter(c => c.pagada);
-    const pendientes = cuotasOrdenadas.filter(c => !c.pagada);
+    const pagadas = cuotasOrdenadas.filter(q => q.pagada);
+    const pendientes = cuotasOrdenadas.filter(q => !q.pagada);
 
-    document.getElementById('subtitulo-historial-cuotas').innerText = `${cliente.nombre_completo} • ${venta.grupo} (Orden #${venta.numero_orden_entrega})`;
+    document.getElementById('subtitulo-historial-cuotas').innerText = `${c.nombre_completo || 'Cliente'} • ${venta.grupo || 'Sin grupo'} (Orden #${venta.numero_orden_entrega ?? 'N/D'})`;
     const contenedor = document.getElementById('contenido-historial-cuotas');
 
     let htmlPagadas = '';
     if (pagadas.length === 0) {
         htmlPagadas = '<p class="text-slate-500 italic text-[11px] py-2">Aún no tiene cuotas pagadas.</p>';
     } else {
-        pagadas.forEach(c => {
-            const fechaPagoFormateada = c.fecha_pago
-                ? new Date(c.fecha_pago).toLocaleString('es-VE', { dateStyle: 'medium', timeStyle: 'short' })
+        pagadas.forEach(item => {
+            const fechaPagoFormateada = item.fecha_pago
+                ? new Date(item.fecha_pago).toLocaleString('es-VE', { dateStyle: 'medium', timeStyle: 'short' })
                 : 'Fecha no registrada';
 
             htmlPagadas += `
                 <div class="bg-emerald-950/30 border border-emerald-800/60 p-2.5 rounded-xl space-y-1.5">
                     <div class="flex justify-between items-center">
-                        <span class="font-bold text-emerald-400">✅ Cuota N° ${c.numero_cuota}</span>
-                        <span class="font-bold text-white">$${c.monto_esperado}</span>
+                        <span class="font-bold text-emerald-400">✅ Cuota N° ${item.numero_cuota}</span>
+                        <span class="font-bold text-white">$${item.monto_esperado}</span>
                     </div>
                     <div class="flex justify-between items-center text-[10px] text-slate-400">
-                        <span>Vencía: ${c.fecha_vencimiento}</span>
-                        <button onclick="toggleDetallePago('det-pago-${c.id}')" class="text-sky-400 hover:underline font-semibold">
+                        <span>Vencía: ${item.fecha_vencimiento}</span>
+                        <button type="button" onclick="toggleDetallePago('det-pago-${item.id}')" class="text-sky-400 hover:underline font-semibold">
                             Ver detalle del pago ▾
                         </button>
                     </div>
-                    <div id="det-pago-${c.id}" class="hidden bg-slate-950/90 border border-slate-800 p-2 rounded-lg text-[10px] text-slate-300 space-y-1 mt-1">
+                    <div id="det-pago-${item.id}" class="hidden bg-slate-950/90 border border-slate-800 p-2 rounded-lg text-[10px] text-slate-300 space-y-1 mt-1">
                         <div><span class="text-slate-400">Registrado el:</span> <strong class="text-emerald-300">${fechaPagoFormateada}</strong></div>
-                        <div><span class="text-slate-400">Monto cancelado:</span> <strong>$${c.monto_esperado} USD</strong></div>
-                        <div><span class="text-slate-400">Método:</span> <strong>${c.metodo_pago || 'Manual'}</strong></div>
-                        ${c.referencia_pago ? `<div><span class="text-slate-400">Referencia:</span> <span class="font-mono text-amber-300">${c.referencia_pago}</span></div>` : ''}
+                        <div><span class="text-slate-400">Monto cancelado:</span> <strong>$${item.monto_esperado} USD</strong></div>
+                        <div><span class="text-slate-400">Método:</span> <strong>${item.metodo_pago || 'Manual'}</strong></div>
+                        ${item.referencia_pago ? `<div><span class="text-slate-400">Referencia:</span> <span class="font-mono text-amber-300">${item.referencia_pago}</span></div>` : ''}
                     </div>
                 </div>
             `;
@@ -306,14 +345,14 @@ export function abrirHistorialCuotasParticipante(indexVenta) {
     if (pendientes.length === 0) {
         htmlPendientes = '<p class="text-emerald-400 font-semibold text-[11px] py-2">🎉 ¡Todas las cuotas están pagadas!</p>';
     } else {
-        pendientes.forEach(c => {
+        pendientes.forEach(item => {
             htmlPendientes += `
                 <div class="bg-slate-900 border border-slate-700 p-2.5 rounded-xl flex justify-between items-center">
                     <div>
-                        <span class="font-semibold text-amber-400 block">⏳ Cuota N° ${c.numero_cuota}</span>
-                        <span class="text-[10px] text-slate-400">Vence: ${c.fecha_vencimiento}</span>
+                        <span class="font-semibold text-amber-400 block">⏳ Cuota N° ${item.numero_cuota}</span>
+                        <span class="text-[10px] text-slate-400">Vence: ${item.fecha_vencimiento}</span>
                     </div>
-                    <span class="font-bold text-white">$${c.monto_esperado}</span>
+                    <span class="font-bold text-white">$${item.monto_esperado}</span>
                 </div>
             `;
         });
@@ -336,6 +375,18 @@ export function abrirHistorialCuotasParticipante(indexVenta) {
     `;
 
     document.getElementById('modal-historial-cuotas').classList.remove('hidden');
+}
+
+// --- NIVEL 3: HISTORIAL DE CUOTAS PAGADAS (CON DETALLES) Y PENDIENTES ---
+export function abrirHistorialCuotasParticipante(indexVenta) {
+    const venta = ventasGrupoActual[indexVenta];
+    if (!venta) return;
+    pintarHistorialEnModal(venta.clientes || {}, venta);
+}
+
+export function abrirHistorialCuotasDesdeData() {
+    if (!ventaFichaActual) return;
+    pintarHistorialEnModal(clienteFichaActual, ventaFichaActual);
 }
 
 export function toggleDetallePago(idElemento) {

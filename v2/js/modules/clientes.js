@@ -1,5 +1,8 @@
 import { supabaseClient } from '../config/supabase.js';
 import { actualizarContadorAprobaciones } from './cuotas.js';
+import { abrirFichaClienteDesdeData } from './grupos.js';
+
+let resultadosBusquedaActual = [];
 
 export function abrirModalBuscador() {
     document.getElementById('modal-buscador').classList.remove('hidden');
@@ -11,6 +14,16 @@ export function abrirModalBuscador() {
 export function cerrarModalBuscador() {
     document.getElementById('modal-buscador').classList.add('hidden');
 }
+
+export function abrirFichaClienteBuscador(indexCliente, indexVenta = 0) {
+    const cliente = resultadosBusquedaActual[indexCliente];
+    if (!cliente) return;
+
+    const venta = (cliente.ventas && cliente.ventas[indexVenta]) || null;
+    abrirFichaClienteDesdeData(cliente, venta);
+}
+
+window.abrirFichaClienteBuscador = abrirFichaClienteBuscador;
 
 export async function buscarClienteFiltro() {
     const query = document.getElementById('input-buscar-cliente').value.trim();
@@ -26,11 +39,11 @@ export async function buscarClienteFiltro() {
     const { data, error } = await supabaseClient
         .from('clientes')
         .select(`
-            id, nombre_completo, cedula, telefono_whatsapp, direccion, foto_cedula,
+            id, nombre_completo, cedula, telefono_whatsapp, direccion, email, foto_cedula, fecha_registro,
             ventas (
-                grupo, numero_orden_entrega, estado, contrato_pdf,
+                id, grupo, numero_orden_entrega, precio_acordado, cantidad_cuotas, valor_cuota, frecuencia, fecha_inicio, estado, contrato_pdf,
                 productos ( modelo ),
-                cuotas ( id, numero_cuota, monto_esperado, fecha_vencimiento, pagada )
+                cuotas ( id, numero_cuota, monto_esperado, fecha_vencimiento, pagada, fecha_pago, metodo_pago, referencia_pago )
             )
         `)
         .ilike('nombre_completo', `%${query}%`)
@@ -42,21 +55,24 @@ export async function buscarClienteFiltro() {
     }
 
     if (!data || data.length === 0) {
+        resultadosBusquedaActual = [];
         contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">No se encontraron clientes.</p>';
         return;
     }
 
+    resultadosBusquedaActual = data;
     contenedor.innerHTML = '';
-    data.forEach(cliente => {
-        const card = document.createElement('div');
-        card.className = 'bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2';
 
-        const telCodificado = encodeURIComponent(cliente.telefono_whatsapp);
+    data.forEach((cliente, idxCliente) => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-900 border border-slate-700 hover:border-sky-500/60 p-3 rounded-xl space-y-2 transition';
+
+        const telCodificado = encodeURIComponent(cliente.telefono_whatsapp || '');
         const contratosUrls = (cliente.ventas || []).map(v => v.contrato_pdf).filter(Boolean).join(',');
 
         let htmlVentas = '';
         if (cliente.ventas && cliente.ventas.length > 0) {
-            cliente.ventas.forEach(v => {
+            cliente.ventas.forEach((v, idxVenta) => {
                 const prodModelo = v.productos ? v.productos.modelo : 'N/D';
                 const cuotasPendientes = v.cuotas ? v.cuotas.filter(c => !c.pagada).length : 0;
                 const linkContrato = v.contrato_pdf
@@ -64,40 +80,53 @@ export async function buscarClienteFiltro() {
                     : '';
 
                 htmlVentas += `
-                    <div class="bg-slate-800/80 p-2 rounded-lg border border-slate-700/50 mt-1.5 text-[11px]">
+                    <div onclick="abrirFichaClienteBuscador(${idxCliente}, ${idxVenta})" class="bg-slate-800/80 hover:bg-slate-800 p-2 rounded-lg border border-slate-700/50 mt-1.5 text-[11px] cursor-pointer transition" title="Abrir ficha de esta orden">
                         <div class="flex justify-between font-semibold text-emerald-400">
                             <span>${v.grupo} (Orden #${v.numero_orden_entrega})</span>
                             <span>Cuotas pendientes: ${cuotasPendientes}</span>
                         </div>
                         <p class="text-slate-300">Producto: ${prodModelo}</p>
-                        <a href="./cliente.html?tel=${telCodificado}" target="_blank" class="text-sky-400 hover:underline text-[10px] block mt-1">
-                            🔗 Ver portal del cliente
-                        </a>
+                        <div class="flex items-center justify-between mt-1">
+                            <a href="./cliente.html?tel=${telCodificado}" target="_blank" onclick="event.stopPropagation()" class="text-sky-400 hover:underline text-[10px]">
+                                🔗 Ver portal del cliente
+                            </a>
+                            <span class="text-[10px] text-sky-300 font-semibold">Ver ficha →</span>
+                        </div>
                         ${linkContrato}
                     </div>
                 `;
             });
         } else {
-            htmlVentas = '<p class="text-[11px] text-slate-400 italic mt-1">Sin ventas registradas.</p>';
+            htmlVentas = `
+                <div class="flex justify-between items-center mt-1">
+                    <p class="text-[11px] text-slate-400 italic">Sin ventas registradas.</p>
+                    <button type="button" onclick="abrirFichaClienteBuscador(${idxCliente}, 0)" class="text-[10px] text-sky-400 hover:underline font-semibold">
+                        Ver ficha →
+                    </button>
+                </div>
+            `;
         }
 
         card.innerHTML = `
-            <div class="flex justify-between items-start">
-                <div>
-                    <h4 class="font-bold text-white text-xs">${cliente.nombre_completo}</h4>
+            <div class="flex justify-between items-start gap-2">
+                <div onclick="abrirFichaClienteBuscador(${idxCliente}, 0)" class="cursor-pointer flex-1">
+                    <h4 class="font-bold text-white text-xs hover:text-sky-300 transition">${cliente.nombre_completo}</h4>
                     <p class="text-[10px] text-slate-400">Cédula: ${cliente.cedula || 'N/D'} | Tel: ${cliente.telefono_whatsapp}</p>
                 </div>
-                <div class="flex gap-1.5">
+                <div class="flex gap-1.5 shrink-0">
+                    <button type="button" onclick="abrirFichaClienteBuscador(${idxCliente}, 0)" class="bg-sky-950 text-sky-300 border border-sky-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-sky-900 transition" title="Abrir ficha completa">
+                        🪪 Ficha
+                    </button>
                     <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent('Hola ' + cliente.nombre_completo + ', nos comunicamos de IbotStore.')}" target="_blank" class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1">
                         💬 Chat
                     </a>
-                    <button onclick="eliminarClienteCompleto('${cliente.id}', '${cliente.foto_cedula || ''}', '${contratosUrls}')" class="bg-rose-950 text-rose-400 border border-rose-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-rose-900 transition" title="Eliminar cliente y datos">
+                    <button type="button" onclick="eliminarClienteCompleto('${cliente.id}', '${cliente.foto_cedula || ''}', '${contratosUrls}')" class="bg-rose-950 text-rose-400 border border-rose-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-rose-900 transition" title="Eliminar cliente y datos">
                         🗑️
                     </button>
                 </div>
             </div>
             <div class="mt-1">
-                <span class="text-[10px] text-slate-400 block">Dir: ${cliente.direccion || 'N/D'}</span>
+                <span onclick="abrirFichaClienteBuscador(${idxCliente}, 0)" class="text-[10px] text-slate-400 block cursor-pointer">Dir: ${cliente.direccion || 'N/D'}</span>
                 ${htmlVentas}
             </div>
         `;
