@@ -144,16 +144,23 @@ Object.assign(window, {
     cargarVersionGit
 });
 
-// Inicialización única de la aplicación y detección de parámetros desde el Catálogo
-window.addEventListener('DOMContentLoaded', async () => {
-    window.lucide.createIcons();
-    const fechaInput = document.getElementById('fecha_inicio');
-    if (fechaInput) fechaInput.valueAsDate = new Date();
+let panelArrancado = false;
 
-    cargarVersionGit();
-    inicializarConfigWhatsApp();
-    actualizarContadorAprobaciones();
-    actualizarContadorInscripciones(); // <-- Actualiza el contador de inscripciones web pendientes
+export async function iniciarPanelAdmin() {
+    if (panelArrancado) return;
+    panelArrancado = true;
+
+    window.lucide?.createIcons?.();
+
+    const fechaInput = document.getElementById('fecha_inicio');
+    if (fechaInput && !fechaInput.value) {
+        fechaInput.valueAsDate = new Date();
+    }
+
+    cargarVersionGit?.();
+    inicializarConfigWhatsApp?.();
+    actualizarContadorAprobaciones?.();
+    actualizarContadorInscripciones?.();
 
     const params = new URLSearchParams(window.location.search);
     const productoId = params.get('producto_id');
@@ -167,6 +174,16 @@ window.addEventListener('DOMContentLoaded', async () => {
         }
         window.history.replaceState({}, document.title, window.location.pathname);
     } else {
-        cargarCuotasPendientes();
+        await cargarCuotasPendientes();
     }
-});
+}
+
+window.iniciarPanelAdmin = iniciarPanelAdmin;
+
+if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', () => {
+        iniciarPanelAdmin();
+    }, { once: true });
+} else {
+    iniciarPanelAdmin();
+}
