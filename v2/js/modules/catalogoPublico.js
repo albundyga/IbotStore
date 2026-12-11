@@ -8,7 +8,8 @@ export async function cargarCatalogoPublico() {
     try {
         const { data: productos, error } = await supabaseClient
             .from('productos')
-            .select('*');
+            .select('*')
+            .order('modelo', { ascending: true });
 
         if (error) {
             console.error('Error detallado de Supabase:', error);
@@ -21,7 +22,14 @@ export async function cargarCatalogoPublico() {
             return;
         }
 
-        const listaMostrar = productos.filter(p => p.activo !== false);
+        const listaMostrar = productos
+            .filter(p => p.activo !== false)
+            .sort((a, b) =>
+                String(a.modelo || '').localeCompare(String(b.modelo || ''), 'es', {
+                    sensitivity: 'base',
+                    numeric: true
+                })
+            );
 
         contenedor.innerHTML = '';
         listaMostrar.forEach(p => {
@@ -283,8 +291,6 @@ export async function enviarInscripcionCliente(event) {
         
         cerrarInscripcionCliente();
         document.getElementById('form-inscripcion-cliente').reset();
-
-      
 
     } catch (err) {
         console.error('Error en inscripción:', err);
