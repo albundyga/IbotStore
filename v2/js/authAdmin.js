@@ -1,4 +1,4 @@
-import { supabaseClient } from '../config/supabase.js';
+import { supabaseClient } from './config/supabase.js';
 
 let panelInicializado = false;
 let onAuthenticatedCallback = null;
