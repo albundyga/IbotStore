@@ -15,9 +15,9 @@ export async function buscarClientePorTelefono(telParam = null) {
     const busquedaParcial = telDigitos.slice(-10);
 
     const { data: clientes, error: errCli } = await supabaseClient
-        .from('clientes')
-        .select('*')
-        .ilike('telefono_whatsapp', `%${busquedaParcial}%`);
+        .rpc('obtener_cliente_portal', {
+            p_telefono: busquedaParcial
+        });
 
     if (errCli || !clientes || clientes.length === 0) {
         alert('No se encontró ningún cliente registrado con ese número de teléfono.');
