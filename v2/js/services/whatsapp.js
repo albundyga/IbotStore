@@ -1,6 +1,7 @@
 import { supabaseClient } from '../config/supabase.js';
 
 let INSTANCE_NAME = 'ibotstore';
+let whatsappConfigId = null;
 
 function normalizarTelefono(telefono) {
     let numeroLimpio = String(telefono || '').replace(/\D/g, '');
@@ -25,28 +26,25 @@ export async function inicializarConfigWhatsApp() {
             }
             const label = document.getElementById('wa-instance-label');
             if (label) label.innerText = INSTANCE_NAME;
-            }
-        
-            await verificarEstadoWhatsApp();
-        } 
-        
-        catch (e) {
-        console.warn('Iniciando verificación de WhatsApp:', e);
-        await verificarEstadoWhatsApp();
         }
 
+        await verificarEstadoWhatsApp();
+    } catch (e) {
+        console.warn('Iniciando verificación de WhatsApp:', e);
+        await verificarEstadoWhatsApp();
     }
+}
 
-    export function abrirModalWhatsApp() {
+export function abrirModalWhatsApp() {
     document.getElementById('modal-whatsapp').classList.remove('hidden');
     verificarEstadoWhatsApp();
-    }
+}
 
-    export function cerrarModalWhatsApp() {
+export function cerrarModalWhatsApp() {
     document.getElementById('modal-whatsapp').classList.add('hidden');
-    }
+}
 
-    export async function verificarEstadoWhatsApp() {
+export async function verificarEstadoWhatsApp() {
     const statusText = document.getElementById('wa-status-text');
     const dotStatus = document.getElementById('wa-dot-status');
     if (statusText) {
