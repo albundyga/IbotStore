@@ -510,6 +510,9 @@
         await initAuthAdmin(async (session) => {
             console.log('Sesión administrativa activa:', session.user.email);
             await import('./js/app.js');
+            if (typeof window.iniciarPanelAdmin === 'function') {
+                await window.iniciarPanelAdmin();
+            }
         });
     </script>
 </body>
