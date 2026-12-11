@@ -69,6 +69,7 @@ export async function buscarClienteFiltro() {
 
         const telCodificado = encodeURIComponent(cliente.telefono_whatsapp || '');
         const contratosUrls = (cliente.ventas || []).map(v => v.contrato_pdf).filter(Boolean).join(',');
+        const cedulaEscapada = String(cliente.cedula || '').replace(/'/g, "\\'");
 
         let htmlVentas = '';
         if (cliente.ventas && cliente.ventas.length > 0) {
@@ -120,7 +121,7 @@ export async function buscarClienteFiltro() {
                     <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent('Hola ' + cliente.nombre_completo + ', nos comunicamos de IbotStore.')}" target="_blank" class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1">
                         💬 Chat
                     </a>
-                    <button type="button" onclick="eliminarClienteCompleto('${cliente.id}', '${cliente.foto_cedula || ''}', '${contratosUrls}')" class="bg-rose-950 text-rose-400 border border-rose-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-rose-900 transition" title="Eliminar cliente y datos">
+                    <button type="button" onclick="eliminarClienteCompleto('${cliente.id}', '${cliente.foto_cedula || ''}', '${contratosUrls}', '${cedulaEscapada}')" class="bg-rose-950 text-rose-400 border border-rose-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-rose-900 transition" title="Eliminar cliente y datos">
                         🗑️
                     </button>
                 </div>
@@ -134,19 +135,47 @@ export async function buscarClienteFiltro() {
     });
 }
 
-export async function eliminarClienteCompleto(clienteId, fotoUrl, contratosUrls = '') {
+export async function eliminarClienteCompleto(clienteId, fotoUrl, contratosUrls = '', cedula = '') {
     if (!confirm('¿Estás seguro de eliminar este cliente y todos sus datos asociados (ventas, cuotas, fotos y contratos)?')) return;
 
     try {
+        const archivosCedulas = new Set();
+
         if (fotoUrl) {
             const partesUrl = fotoUrl.split('/');
-            const nombreArchivo = partesUrl[partesUrl.length - 1];
-            await supabaseClient.storage.from('cedulas').remove([nombreArchivo]);
+            const nombreArchivo = partesUrl[partesUrl.length - 1]?.split('?')[0];
+            if (nombreArchivo) {
+                archivosCedulas.add(nombreArchivo);
+            }
+        }
+
+        const cedulaLimpia = String(cedula || '').replace(/\D/g, '');
+        if (cedulaLimpia) {
+            const { data: archivos, error: errorLista } = await supabaseClient
+                .storage
+                .from('cedulas')
+                .list('', { search: `${cedulaLimpia}_` });
+
+            if (!errorLista && Array.isArray(archivos)) {
+                archivos
+                    .filter((item) => item && item.name && item.name.startsWith(`${cedulaLimpia}_`))
+                    .forEach((item) => archivosCedulas.add(item.name));
+            }
+        }
+
+        if (archivosCedulas.size > 0) {
+            await supabaseClient
+                .storage
+                .from('cedulas')
+                .remove(Array.from(archivosCedulas));
         }
 
         if (contratosUrls) {
             const listaContratos = contratosUrls.split(',').filter(Boolean);
-            const archivosContratos = listaContratos.map(url => url.split('/').pop());
+            const archivosContratos = listaContratos
+                .map((url) => url.split('/').pop()?.split('?')[0])
+                .filter(Boolean);
+
             if (archivosContratos.length > 0) {
                 await supabaseClient.storage.from('contratos').remove(archivosContratos);
             }
