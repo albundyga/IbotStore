@@ -1,4 +1,6 @@
 import { enviarMensajeWhatsAppAPI } from './whatsapp.js';
+import { formatearMontosContrato } from "./Num2text.js";
+
 
 export function generarContratoPDF({
     nombre,
@@ -19,7 +21,8 @@ export function generarContratoPDF({
     const margenIzq = 18;
     const anchoTexto = 180;
     let y = 20;
-
+    const { cuotaFormateada, totalFormateado } = formatearMontosContrato(valorCuota, precioTotal);
+    
     function agregarParrafo(texto, negritaInicio = "", espacioExtra = 4) {
         doc.setFont("times", "normal");
         doc.setFontSize(10);
