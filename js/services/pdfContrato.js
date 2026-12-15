@@ -117,7 +117,7 @@ export function generarContratoPDF({
     doc.line(margenIzq, y, margenIzq + anchoTexto, y);
     y += 7;
 
-    // Cláusulas del contrato (con negrita al inicio de cada CLAUSULA y montos entre paréntesis)
+    // Cláusulas del contrato (con negrita al inicio de cada CLAUSULA y montos con texto entre paréntesis)
     agregarParrafo(
         `Entre los ciudadanos: FREDDALY NOEMI BETSABE AGUILAR LOPEZ titular de la Cédula de Identidad V- 29.660.089, mayor de edad, de nacionalidad venezolana, domiciliado En Urb. Las Riberas, Carretera Nacional San Juan La Villa, Calle Paragüitas No.57, Municipio Zamora, Estado Aragua, Venezuela, civilmente hábil, quien en lo sucesivo y a los efectos de este contrato se denominará EL ACREEDOR, por una parte, y por la otra ${nombreMayus}, titular de la Cédula de Identidad ${cedula}, mayor de edad, de nacionalidad venezolana, domiciliado(a) en: ${direccion}, civilmente hábil, quien a los mismos efectos del presente contrato se denominará EL(LA) DEUDOR(A), deciden celebrar el presente contrato de COMPRA PROGRAMADA, que se regirá bajo las siguientes cláusulas:`
     );
@@ -128,7 +128,7 @@ export function generarContratoPDF({
     );
 
     agregarParrafo(
-        `Terminos de Pago: EL(LA) DEUDOR(A) pagará de manera ${frecuencia} y consecutiva, los días 15 y/o ultimo de cada mes, ${cantCuotas} cuotas cada una de (${cuotaFormateada}); hasta completar un total de (${totalFormateado}), sin menoscabo de lo establecido en el ORDINAL B de la CLAUSULA DECIMA del presente contrato.`,
+        `Terminos de Pago: EL(LA) DEUDOR(A) pagará de manera ${frecuencia} y consecutiva, los días 15 y/o ultimo de cada mes, ${cantCuotas} cuotas cada una de ${cuotaFormateada}; hasta completar un total de ${totalFormateado}, sin menoscabo de lo establecido en el ORDINAL B de la CLAUSULA DECIMA del presente contrato.`,
         "CLAUSULA SEGUNDA:"
     );
 
@@ -138,7 +138,7 @@ export function generarContratoPDF({
     );
 
     agregarParrafo(
-        `De la Entrega: En la fecha designada en la cláusula anterior, se hará entrega del equipo descrito en la Cláusula Primera a EL(LA) DEUDOR(A), el cual recibirá bajo la figura de venta bajo reserva de dominio, imputándose las cuotas pagadas como saldo inicial, y fijándose las cuotas restantes como saldo pendiente bajo las condiciones arriba descritas de ${cantCuotas} cuotas totales de (${cuotaFormateada});. EL(LA) DEUDOR(A) podrá seleccionar el color del equipo y accesorios según su preferencia de los que se encuentren disponibles al momento de la entrega.`,
+        `De la Entrega: En la fecha designada en la cláusula anterior, se hará entrega del equipo descrito en la Cláusula Primera a EL(LA) DEUDOR(A), el cual recibirá bajo la figura de venta bajo reserva de dominio, imputándose las cuotas pagadas como saldo inicial, y fijándose las cuotas restantes como saldo pendiente bajo las condiciones arriba descritas de ${cantCuotas} cuotas totales de ${cuotaFormateada};. EL(LA) DEUDOR(A) podrá seleccionar el color del equipo y accesorios según su preferencia de los que se encuentren disponibles al momento de la entrega.`,
         "CLÁUSULA CUARTA:"
     );
 
