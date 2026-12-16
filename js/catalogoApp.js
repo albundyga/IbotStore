@@ -1,3 +1,4 @@
+import { cargarVersionGit } from './ui.js';
 import {
     cargarCatalogoPublico,
     abrirFichaProducto,
@@ -18,13 +19,10 @@ Object.assign(window, {
 
 window.addEventListener('DOMContentLoaded', () => {
     if (window.lucide) window.lucide.createIcons();
-    
-    // Sincronizar automáticamente la versión con el estándar actual del sistema
-    const spanVersion = document.getElementById('version-app');
-    if (spanVersion) {
-        spanVersion.innerText = 'v2.0.121-modular'; 
-    }
-    
+
+    // Sincronizar versión desde la etiqueta fija centralizada en ui.js
+    cargarVersionGit();
+
     // Cargar los productos en el catálogo público
     cargarCatalogoPublico();
 });

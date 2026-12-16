@@ -2,6 +2,8 @@ import { cargarCuotasPendientes } from '../modules/cuotas.js';
 import { cargarProductosEnSelect } from '../modules/productos.js';
 import { cargarGruposEnSelect } from '../modules/grupos.js';
 
+export const APP_VERSION = 'v2.0.x'; // Actualizar esta versión cada vez que se haga un despliegue en producción
+
 export async function cambiarVista(vista) {
     if (vista === 'lista') {
         document.getElementById('vista-lista').classList.remove('hidden');
@@ -22,27 +24,9 @@ export function cerrarModalContrato() {
     cambiarVista('lista');
 }
 
-export async function cargarVersionGit() {
+export function cargarVersionGit(version = APP_VERSION) {
     const badgeVersion = document.getElementById('version-app');
     if (!badgeVersion) return;
 
-    try {
-        const respuesta = await fetch('https://api.github.com/repos/albundyga/IbotStore/commits?per_page=1');
-        if (respuesta.ok) {
-            const linkHeader = respuesta.headers.get('Link');
-            let totalCommits = 1;
-            if (linkHeader) {
-                const match = linkHeader.match(/page=(\d+)>; rel="last"/);
-                if (match) totalCommits = parseInt(match[1]);
-            } else {
-                const data = await respuesta.json();
-                if (Array.isArray(data)) totalCommits = data.length;
-            }
-            badgeVersion.innerText = `v2.0.${totalCommits}-modular`;
-        } else {
-            badgeVersion.innerText = 'v2.0.x-dev';
-        }
-    } catch (e) {
-        badgeVersion.innerText = 'v2.0.0-dev';
-    }
+    badgeVersion.innerText = version;
 }
