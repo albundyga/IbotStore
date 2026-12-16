@@ -231,7 +231,7 @@ export async function enviarInscripcionCliente(event) {
                 admitido: false 
             }).eq('id', clienteId);
         } else {
-            const { data: nuevoCliente, error: errCliente } = await supabaseClient
+            const { error: errCliente } = await supabaseClient
                 .from('clientes')
                 .insert([{ 
                     nombre_completo: nombre, 
@@ -241,13 +241,22 @@ export async function enviarInscripcionCliente(event) {
                     email: email,
                     foto_cedula: fotoUrl,
                     admitido: false 
-                }])
-                .select('id')
-                .single();
+                }]);
 
             if (errCliente) throw new Error('Error al registrar datos del cliente: ' + errCliente.message);
-            clienteId = nuevoCliente.id;
-        }
+            
+            // Recupera el ID del cliente recién insertado usando la cédula (sin .select() encadenado al insert)
+            const { data: clienteCreado } = await supabaseClient
+                .from('clientes')
+                .select('id')
+                .eq('cedula', cedula)
+                .maybeSingle();
+
+            if (clienteCreado) {
+                clienteId = clienteCreado.id;
+                }
+            }
+            
 
         // 3. Registrar la venta en estado pendiente ('por_aprobar')
         const valorCuota = (precioTotal / 10).toFixed(2);
