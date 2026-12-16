@@ -1,4 +1,4 @@
-import { cargarVersionGit } from './ui.js';
+import { cargarVersionGit } from './utils/ui.js';
 import {
     cargarCatalogoPublico,
     abrirFichaProducto,
