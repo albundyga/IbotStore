@@ -21,7 +21,7 @@
         <img src="./logo.png" alt="IbotStore Logo" class="h-9 w-auto rounded-lg object-contain bg-slate-900/50 p-0.5 border border-slate-700">
         <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">IbotStore</span>
     </div>
-    <! -- Versión de la Aplicación a la Derecha -->
+    <!-- Versión de la Aplicación a la Derecha -->
     <div class="text-right">
         <span id="version-app" class="text-[11px] bg-sky-950/80 text-sky-300 px-2 py-0.5 rounded border border-sky-700/60 font-mono shadow-inner whitespace-nowrap" title="Versión de desarrollo">v2.0.x</span>
     </div>
@@ -132,7 +132,19 @@
                     </div>
                     <div class="space-y-1">
                         <label class="font-semibold text-slate-300">WhatsApp <span class="text-rose-400">*</span></label>
-                        <input type="text" id="cli-telefono" required placeholder="584141234567" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                        <input
+                            type="tel"
+                            id="cli-telefono"
+                            required
+                            inputmode="numeric"
+                            pattern="584[0-9]{9}"
+                            maxlength="12"
+                            placeholder="584141234567"
+                            title="Escribe el número con código de país 58 y sin el 0 inicial (ej: 584141234567)"
+                            oninput="let v=this.value.replace(/[^0-9]/g,''); if(/^04\d{9}$/.test(v)){v='58'+v.slice(1);} this.value=v;"
+                            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                        >
+                        <p class="text-[10px] text-slate-400">Sin el 0 inicial ni +, ej: <span class="text-emerald-400 font-mono">584141234567</span></p>
                     </div>
                 </div>
 
