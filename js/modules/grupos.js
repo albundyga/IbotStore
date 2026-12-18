@@ -80,13 +80,51 @@ export async function guardarGrupo(e) {
     }
 }
 
+export async function iniciarGrupoCuotas(nombreGrupo, inputId, totalCuotas = 10) {
+    const inputFecha = document.getElementById(inputId);
+    const fechaInicio = inputFecha ? inputFecha.value : '';
+
+    if (!fechaInicio) {
+        alert('Selecciona la fecha de inicio (cuota 1) antes de iniciar el grupo.');
+        return;
+    }
+
+    const ok = confirm(
+        `¿Confirmas iniciar el grupo "${nombreGrupo}" con fecha de cuota 1 el ${fechaInicio}?\n` +
+        `Se generarán sus cuotas 1..${totalCuotas} (días 15 y último día del mes) para las ventas activas.`
+    );
+    if (!ok) return;
+
+    try {
+        const { error } = await supabaseClient.rpc('generar_cuotas_grupo', {
+            p_grupo_nombre: nombreGrupo,
+            p_fecha_inicio: fechaInicio,
+            p_total_cuotas: totalCuotas
+        });
+
+        if (error) throw error;
+
+        alert(`✅ Cuotas generadas para el grupo "${nombreGrupo}".`);
+        await Promise.all([
+            cargarCatalogoGruposModal(),
+            window.cargarCuotasPendientes?.()
+        ]);
+    } catch (err) {
+        alert('No se pudieron generar las cuotas: ' + err.message);
+    }
+}
+
 export async function cargarCatalogoGruposModal() {
     const contenedor = document.getElementById('lista-grupos-modal');
     contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Cargando...</p>';
 
-    const [{ data: grupos }, conteoActivas] = await Promise.all([
+    const [{ data: grupos }, conteoActivas, { data: cuotasGeneradas }] = await Promise.all([
         supabaseClient.from('grupos').select('*').order('grupo'),
-        obtenerConteoVentasActivasPorGrupo()
+        obtenerConteoVentasActivasPorGrupo(),
+        supabaseClient
+            .from('cuotas')
+            .select('numero_cuota, ventas!inner(grupo)')
+            .gt('numero_cuota', 0)
     ]);
 
     if (!grupos || grupos.length === 0) {
@@ -94,24 +132,52 @@ export async function cargarCatalogoGruposModal() {
         return;
     }
 
+    const gruposIniciados = new Set(
+        (cuotasGeneradas || [])
+            .map(row => row.ventas?.grupo)
+            .filter(Boolean)
+    );
+
     contenedor.innerHTML = '';
     grupos.forEach(g => {
         const inscritosActivos = conteoActivas[g.grupo] || 0;
         const cupoLleno = inscritosActivos >= CUPO_MAXIMO_GRUPO || !g.activo;
+        const yaIniciado = gruposIniciados.has(g.grupo);
+        const inputFechaId = `fecha-inicio-grupo-${g.id}`;
+        const grupoEscapado = String(g.grupo).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
         const item = document.createElement('div');
-        item.onclick = () => verUsuariosDeGrupo(g.grupo);
-        item.className = 'flex justify-between items-center bg-slate-900 hover:bg-slate-950 border border-slate-700 hover:border-emerald-500/60 p-2.5 rounded-xl text-xs cursor-pointer transition';
+        item.className = 'bg-slate-900 border border-slate-700 hover:border-emerald-500/60 p-2.5 rounded-xl text-xs transition space-y-2';
         item.innerHTML = `
-            <div>
-                <span class="font-bold text-white flex items-center gap-1.5">
-                    ${g.grupo} <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400"></i>
+            <div onclick="verUsuariosDeGrupo('${grupoEscapado}')" class="flex justify-between items-center cursor-pointer">
+                <div>
+                    <span class="font-bold text-white flex items-center gap-1.5">
+                        ${g.grupo} <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400"></i>
+                    </span>
+                    <p class="text-slate-400 text-[10px]">Activos: ${inscritosActivos}/${CUPO_MAXIMO_GRUPO} (Toca para ver)</p>
+                </div>
+                <span class="px-2 py-1 rounded font-semibold ${!cupoLleno ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-rose-950 text-rose-400 border border-rose-800'}">
+                    ${!cupoLleno ? 'Activo' : 'Cupo Lleno'}
                 </span>
-                <p class="text-slate-400 text-[10px]">Activos: ${inscritosActivos}/${CUPO_MAXIMO_GRUPO} (Toca para ver)</p>
             </div>
-            <span class="px-2 py-1 rounded font-semibold ${!cupoLleno ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-rose-950 text-rose-400 border border-rose-800'}">
-                ${!cupoLleno ? 'Activo' : 'Cupo Lleno'}
-            </span>
+
+            <div onclick="event.stopPropagation()" class="pt-2 border-t border-slate-800 flex items-center gap-2">
+                <input
+                    type="date"
+                    id="${inputFechaId}"
+                    ${yaIniciado ? 'disabled' : ''}
+                    title="Fecha de pago de la cuota 1"
+                    class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white text-xs focus:outline-none focus:border-emerald-500 disabled:opacity-50"
+                >
+                <button
+                    type="button"
+                    ${yaIniciado ? 'disabled' : `onclick="iniciarGrupoCuotas('${grupoEscapado}', '${inputFechaId}', 10)"`}
+                    class="${yaIniciado
+                        ? 'bg-slate-700 text-slate-400 cursor-not-allowed'
+                        : 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer'} px-3 py-1.5 rounded-lg text-xs font-bold transition shrink-0">
+                    ${yaIniciado ? 'Iniciado' : 'Iniciar'}
+                </button>
+            </div>
         `;
         contenedor.appendChild(item);
     });
