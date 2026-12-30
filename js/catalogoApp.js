@@ -1,4 +1,5 @@
 import { cargarVersionGit } from './utils/ui.js';
+import { validarTelefonoVE } from './utils/seguridad.js';
 import {
     cargarCatalogoPublico,
     abrirFichaProducto,
@@ -13,16 +14,7 @@ import {
  * Si recibe 04xxxxxxxxx (11 dígitos) o 00584xxxxxxxxx, lo convierte automáticamente.
  */
 function normalizarTelefonoVE(valor) {
-    if (!valor) return '';
-    const limpio = String(valor).replace(/[^0-9]/g, '');
-
-    if (/^04\d{9}$/.test(limpio)) {
-        return '58' + limpio.slice(1);
-    }
-    if (/^0058\d+$/.test(limpio)) {
-        return limpio.slice(2);
-    }
-    return limpio;
+    return validarTelefonoVE(valor) || String(valor || '').replace(/\D/g, '');
 }
 
 /**

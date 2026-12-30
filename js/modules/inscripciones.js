@@ -3,6 +3,7 @@ import { obtenerCatalogoProductos } from './productos.js';
 import { obtenerConteoVentasActivasPorGrupo } from './grupos.js';
 import { generarContratoPDF } from '../services/pdfContrato.js';
 import { enviarMensajeWhatsAppAPI, enviarDocumentoWhatsAppAPI } from '../services/whatsapp.js';
+import { escaparHtml } from '../utils/seguridad.js';
 
 const CUPO_MAXIMO_GRUPO = 10;
 
@@ -78,46 +79,53 @@ export async function abrirModalInscripciones() {
         if (gruposConCupo.length > 0) {
             gruposConCupo.forEach(g => {
                 const activos = conteoActivas[g.grupo] || 0;
-                opcionesGrupos += `<option value="${g.grupo}">${g.grupo} (${activos}/${CUPO_MAXIMO_GRUPO})</option>`;
+                opcionesGrupos += `<option value="${escaparHtml(g.grupo)}">${escaparHtml(g.grupo)} (${activos}/${CUPO_MAXIMO_GRUPO})</option>`;
             });
         }
 
         contenedor.innerHTML = '';
         pendientes.forEach(v => {
             const cli = v.clientes;
+            const idVentaHtml = escaparHtml(v.id);
             const card = document.createElement('div');
             card.className = 'bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-2.5';
             card.innerHTML = `
                 <div class="flex justify-between items-start">
                     <div>
-                        <strong class="text-white text-sm block">${cli.nombre_completo || 'Sin nombre'}</strong>
-                        <span class="text-[10px] text-sky-400 font-mono">Cédula: ${cli.cedula || 'N/A'}</span>
+                        <strong class="text-white text-sm block">${escaparHtml(cli.nombre_completo || 'Sin nombre')}</strong>
+                        <span class="text-[10px] text-sky-400 font-mono">Cédula: ${escaparHtml(cli.cedula || 'N/A')}</span>
                     </div>
                     <span class="text-emerald-400 font-bold text-xs">$${parseFloat(v.precio_acordado || 0).toFixed(2)}</span>
                 </div>
                 
                 <div class="text-[11px] text-slate-300 space-y-0.5">
-                    <p><strong>Teléfono:</strong> ${cli.telefono_whatsapp || 'N/A'}</p>
-                    <p><strong>Solicitud Catálogo:</strong> ${v.grupo || 'N/A'}</p>
-                    <p><strong>Dirección:</strong> ${cli.direccion || 'No especificada'}</p>
+                    <p><strong>Teléfono:</strong> ${escaparHtml(cli.telefono_whatsapp || 'N/A')}</p>
+                    <p><strong>Solicitud Catálogo:</strong> ${escaparHtml(v.grupo || 'N/A')}</p>
+                    <p><strong>Dirección:</strong> ${escaparHtml(cli.direccion || 'No especificada')}</p>
                 </div>
 
                 <div class="space-y-1 pt-1">
                     <label class="text-[10px] uppercase font-semibold text-emerald-400 block">Asignar Grupo / Tanda Definitiva:</label>
-                    <select id="select-grupo-${v.id}" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:border-emerald-500">
+                    <select id="select-grupo-${idVentaHtml}" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:border-emerald-500">
                         ${opcionesGrupos}
                     </select>
                 </div>
 
                 <div class="flex gap-2 pt-2 border-t border-slate-800">
-                    <button onclick="aprobarInscripcion('${cli.id}', '${v.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-xs font-bold transition cursor-pointer shadow">
+                    <button type="button" data-action="aprobar" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-xs font-bold transition cursor-pointer shadow">
                         Aprobar y Asignar Grupo
                     </button>
-                    <button onclick="rechazarInscripcion('${cli.id}', '${v.id}')" class="bg-rose-600/80 hover:bg-rose-600 text-white px-3 py-2 rounded-lg text-xs transition cursor-pointer">
+                    <button type="button" data-action="rechazar" class="bg-rose-600/80 hover:bg-rose-600 text-white px-3 py-2 rounded-lg text-xs transition cursor-pointer">
                         Rechazar
                     </button>
                 </div>
             `;
+            card.querySelector('[data-action="aprobar"]').addEventListener('click', () => {
+                aprobarInscripcion(cli.id, v.id);
+            });
+            card.querySelector('[data-action="rechazar"]').addEventListener('click', () => {
+                rechazarInscripcion(cli.id, v.id);
+            });
             contenedor.appendChild(card);
         });
     } catch (err) {

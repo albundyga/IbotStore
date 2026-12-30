@@ -1,5 +1,13 @@
 import { supabaseClient } from '../config/supabase.js';
-import { enviarMensajeWhatsAppAPI } from '../services/whatsapp.js'; // <- Importar la API de WhatsApp
+import { enviarMensajeWhatsAppAPI } from '../services/whatsapp.js';
+import {
+    escaparHtml,
+    validarImagen,
+    validarEmail,
+    validarMonto,
+    validarTexto,
+    validarTelefonoVE
+} from '../utils/seguridad.js';
 
 export async function cargarCatalogoPublico() {
     const contenedor = document.getElementById('grid-catalogo');
@@ -13,7 +21,7 @@ export async function cargarCatalogoPublico() {
 
         if (error) {
             console.error('Error detallado de Supabase:', error);
-            contenedor.innerHTML = `<div class="col-span-full text-center py-8 text-rose-400 text-xs">Error al cargar: ${error.message}</div>`;
+            contenedor.innerHTML = `<div class="col-span-full text-center py-8 text-rose-400 text-xs">Error al cargar: ${escaparHtml(error.message)}</div>`;
             return;
         }
 
@@ -35,14 +43,17 @@ export async function cargarCatalogoPublico() {
         listaMostrar.forEach(p => {
             const precio = parseFloat(p.precio_referencia) || 0;
             const cuotaSugerida = (precio / 10).toFixed(2);
+            const modeloSeguro = escaparHtml(p.modelo || 'Equipo sin nombre');
+            const descripcionSegura = escaparHtml(p.descripcion_larga || 'Equipo oficial verificado con garantía IbotStore.');
+            const imagenSegura = escaparHtml(p.imagen_url || '');
 
             const card = document.createElement('div');
             card.className = "bg-slate-800 border border-slate-700/60 rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between hover:border-emerald-500/50 transition group";
             card.innerHTML = `
-                <div class="cursor-pointer" onclick="abrirFichaProducto('${p.id}')">
+                <div class="cursor-pointer">
                     <div class="h-52 bg-slate-900 flex items-center justify-center relative overflow-hidden p-4">
-                        ${p.imagen_url 
-                            ? `<img src="${p.imagen_url}" alt="${p.modelo}" class="w-full h-full object-contain group-hover:scale-105 transition duration-300">` 
+                        ${imagenSegura
+                            ? `<img src="${imagenSegura}" alt="${modeloSeguro}" class="w-full h-full object-contain group-hover:scale-105 transition duration-300">`
                             : '<i data-lucide="smartphone" class="w-12 h-12 text-slate-600"></i>'}
                         <span class="absolute top-2.5 right-2.5 bg-emerald-950/90 text-emerald-400 border border-emerald-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow">
                             Disponible
@@ -50,12 +61,12 @@ export async function cargarCatalogoPublico() {
                     </div>
                     <div class="p-4 space-y-2">
                         <div class="flex justify-between items-start gap-2">
-                            <h3 class="font-bold text-sm text-white group-hover:text-emerald-400 transition">${p.modelo || 'Equipo sin nombre'}</h3>
+                            <h3 class="font-bold text-sm text-white group-hover:text-emerald-400 transition">${modeloSeguro}</h3>
                             <span class="text-[10px] text-sky-400 flex items-center gap-0.5 shrink-0 font-medium">
                                 <i data-lucide="eye" class="w-3 h-3"></i> Ver ficha
                             </span>
                         </div>
-                        <p class="text-[11px] text-slate-400 line-clamp-2">${p.descripcion_larga || 'Equipo oficial verificado con garantía IbotStore.'}</p>
+                        <p class="text-[11px] text-slate-400 line-clamp-2">${descripcionSegura}</p>
                         
                         <div class="pt-3 border-t border-slate-700/60 flex justify-between items-center">
                             <div>
@@ -70,11 +81,15 @@ export async function cargarCatalogoPublico() {
                     </div>
                 </div>
                 <div class="p-4 pt-0">
-                    <button onclick="seleccionarProductoCatalogo('${p.id}', '${encodeURIComponent(p.modelo || 'Equipo')}', ${precio})" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow cursor-pointer">
+                    <button type="button" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow cursor-pointer">
                         <i data-lucide="shopping-bag" class="w-4 h-4"></i> Inscribirme en este Producto
                     </button>
                 </div>
             `;
+            card.querySelector('.cursor-pointer').addEventListener('click', () => abrirFichaProducto(p.id));
+            card.querySelector('button').addEventListener('click', () => {
+                seleccionarProductoCatalogo(p.id, p.modelo || 'Equipo', precio);
+            });
             contenedor.appendChild(card);
         });
         if (window.lucide) window.lucide.createIcons();
@@ -131,8 +146,8 @@ export async function abrirFichaProducto(productoId) {
             const row = document.createElement('div');
             row.className = "py-2 border-b border-slate-700/60 text-xs space-y-0.5";
             row.innerHTML = `
-                <span class="text-emerald-400 font-semibold block">${claveLimpia}</span>
-                <span class="text-slate-200 text-[11px] leading-relaxed block">${specs[clave]}</span>
+                <span class="text-emerald-400 font-semibold block">${escaparHtml(claveLimpia)}</span>
+                <span class="text-slate-200 text-[11px] leading-relaxed block">${escaparHtml(specs[clave])}</span>
             `;
             specsCont.appendChild(row);
         });
@@ -182,18 +197,23 @@ export async function enviarInscripcionCliente(event) {
     try {
         const productoId = document.getElementById('inscripcion-producto-id').value;
         const modeloNombre = document.getElementById('inscripcion-modelo-txt').innerText;
-        const precioTotal = parseFloat(document.getElementById('inscripcion-precio-val').value) || 0;
-        
-        const nombre = document.getElementById('cli-nombre').value.trim();
-        const cedula = document.getElementById('cli-cedula').value.trim();
-        const telefono = document.getElementById('cli-telefono').value.trim();
-        const direccion = document.getElementById('cli-direccion').value.trim();
-        const email = document.getElementById('cli-email').value.trim();
+        const precioTotal = validarMonto(document.getElementById('inscripcion-precio-val').value);
+        const nombre = validarTexto(document.getElementById('cli-nombre').value, { maximo: 120 });
+        const cedula = validarTexto(document.getElementById('cli-cedula').value, { maximo: 20 });
+        const telefono = validarTelefonoVE(document.getElementById('cli-telefono').value);
+        const direccion = validarTexto(document.getElementById('cli-direccion').value, { maximo: 300 });
+        const email = validarEmail(document.getElementById('cli-email').value);
         const inputFile = document.getElementById('cli-foto-file');
 
-        if (!inputFile.files || !inputFile.files[0]) {
-            throw new Error('Es obligatorio adjuntar la fotografía del documento de identidad (cédula).');
-        }
+        if (!precioTotal) throw new Error('El precio del producto no es válido.');
+        if (!nombre) throw new Error('El nombre completo no es válido.');
+        if (!cedula) throw new Error('La cédula no es válida.');
+        if (!telefono) throw new Error('El teléfono debe tener formato venezolano válido.');
+        if (!direccion) throw new Error('La dirección no es válida.');
+        if (email === null) throw new Error('El correo electrónico no tiene un formato válido.');
+
+        const errorImagen = validarImagen(inputFile.files?.[0]);
+        if (errorImagen) throw new Error(errorImagen);
 
         // 1. Subir la foto de la cédula al bucket de Supabase Storage ('cedulas')
         const archivo = inputFile.files[0];
