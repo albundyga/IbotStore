@@ -1,5 +1,6 @@
 import { supabaseClient } from '../config/supabase.js';
 import { enviarMensajeWhatsAppAPI } from '../services/whatsapp.js';
+import { escaparHtml } from '../utils/seguridad.js';
 
 export async function actualizarContadorAprobaciones() {
     try {
@@ -51,7 +52,7 @@ export async function cargarPagosPorAprobar() {
         .order('fecha_vencimiento', { ascending: true });
 
     if (error) {
-        contenedor.innerHTML = `<p class="text-center text-xs text-rose-400 py-4">Error: ${error.message}</p>`;
+        contenedor.innerHTML = `<p class="text-center text-xs text-rose-400 py-4">Error: ${escaparHtml(error.message)}</p>`;
         return;
     }
 
@@ -70,6 +71,16 @@ export async function cargarPagosPorAprobar() {
         const venta = c.ventas || {};
         const cliente = venta.clientes || {};
         const prod = venta.productos ? venta.productos.modelo : 'N/D';
+        const grupo = escaparHtml(venta.grupo || 'General');
+        const orden = escaparHtml(venta.numero_orden_entrega || '0');
+        const nombreSeguro = escaparHtml(cliente.nombre_completo || 'Sin nombre');
+        const cedula = escaparHtml(cliente.cedula || 'N/D');
+        const producto = escaparHtml(prod);
+        const monto = escaparHtml(c.monto_esperado);
+        const numeroCuota = escaparHtml(c.numero_cuota);
+        const fechaVencimiento = escaparHtml(c.fecha_vencimiento);
+        const metodoSeguro = escaparHtml(c.metodo_pago || 'N/D');
+        const referenciaSegura = escaparHtml(c.referencia_pago || 'N/D');
 
         const card = document.createElement('div');
         card.className = 'bg-slate-900 border border-amber-700/50 p-3.5 rounded-xl space-y-2.5 shadow';
@@ -77,41 +88,61 @@ export async function cargarPagosPorAprobar() {
             <div class="flex justify-between items-start border-b border-slate-800 pb-2">
                 <div>
                     <span class="text-[10px] bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded font-bold">
-                        ${venta.grupo || 'General'} • Orden #${venta.numero_orden_entrega || '0'}
+                        ${grupo} • Orden #${orden}
                     </span>
-                    <h4 class="font-bold text-white text-sm mt-1">${cliente.nombre_completo || 'Sin nombre'}</h4>
-                    <p class="text-[11px] text-slate-400">C.I: ${cliente.cedula || 'N/D'} • ${prod}</p>
+                    <h4 class="font-bold text-white text-sm mt-1">${nombreSeguro}</h4>
+                    <p class="text-[11px] text-slate-400">C.I: ${cedula} • ${producto}</p>
                 </div>
                 <div class="text-right">
-                    <span class="text-base font-bold text-emerald-400 block">$${c.monto_esperado}</span>
-                    <span class="text-[10px] text-slate-400">Cuota N° ${c.numero_cuota}</span>
+                    <span class="text-base font-bold text-emerald-400 block">$${monto}</span>
+                    <span class="text-[10px] text-slate-400">Cuota N° ${numeroCuota}</span>
                 </div>
             </div>
 
             <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-lg space-y-1 text-[11px]">
                 <div class="flex justify-between">
                     <span class="text-slate-400">Método / Banco:</span>
-                    <strong class="text-slate-200">${c.metodo_pago || 'N/D'}</strong>
+                    <strong class="text-slate-200">${metodoSeguro}</strong>
                 </div>
                 <div class="flex justify-between">
                     <span class="text-slate-400">N° Referencia:</span>
-                    <strong class="text-amber-300 font-mono select-all">${c.referencia_pago || 'N/D'}</strong>
+                    <strong class="text-amber-300 font-mono select-all">${referenciaSegura}</strong>
                 </div>
                 <div class="flex justify-between">
                     <span class="text-slate-400">Vencimiento cuota:</span>
-                    <span class="text-slate-300">${c.fecha_vencimiento}</span>
+                    <span class="text-slate-300">${fechaVencimiento}</span>
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2 pt-1">
-                <button onclick="aprobarPagoManual('${c.id}', '${cliente.telefono_whatsapp || ''}', '${(cliente.nombre_completo || '').replace(/'/g, '')}', ${c.numero_cuota}, ${c.monto_esperado}, '${(c.metodo_pago || '').replace(/'/g, '')}', '${(c.referencia_pago || '').replace(/'/g, '')}')" class="bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 shadow transition">
+                <button type="button" data-action="aprobar" class="bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 shadow transition">
                     <i data-lucide="check" class="w-4 h-4"></i> Aprobar Pago
                 </button>
-                <button onclick="rechazarPagoManual('${c.id}', '${cliente.telefono_whatsapp || ''}', '${(cliente.nombre_completo || '').replace(/'/g, '')}', ${c.numero_cuota}, '${(c.referencia_pago || '').replace(/'/g, '')}')" class="bg-rose-950 hover:bg-rose-900 border border-rose-800 text-rose-300 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition">
+                <button type="button" data-action="rechazar" class="bg-rose-950 hover:bg-rose-900 border border-rose-800 text-rose-300 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition">
                     <i data-lucide="x-circle" class="w-4 h-4"></i> Rechazar
                 </button>
             </div>
         `;
+        card.querySelector('[data-action="aprobar"]').addEventListener('click', () => {
+            aprobarPagoManual(
+                c.id,
+                cliente.telefono_whatsapp || '',
+                cliente.nombre_completo || '',
+                c.numero_cuota,
+                c.monto_esperado,
+                c.metodo_pago || '',
+                c.referencia_pago || ''
+            );
+        });
+        card.querySelector('[data-action="rechazar"]').addEventListener('click', () => {
+            rechazarPagoManual(
+                c.id,
+                cliente.telefono_whatsapp || '',
+                cliente.nombre_completo || '',
+                c.numero_cuota,
+                c.referencia_pago || ''
+            );
+        });
         contenedor.appendChild(card);
     });
     window.lucide.createIcons();
@@ -198,7 +229,7 @@ export async function cargarCuotasPendientes() {
         .limit(30);
 
     if (error) {
-        contenedor.innerHTML = `<p class="text-center text-xs text-red-400 py-4">Error: ${error.message}</p>`;
+        contenedor.innerHTML = `<p class="text-center text-xs text-red-400 py-4">Error: ${escaparHtml(error.message)}</p>`;
         return;
     }
 
@@ -210,10 +241,17 @@ export async function cargarCuotasPendientes() {
 
     contenedor.innerHTML = '';
     data.forEach(cuota => {
-        const venta = cuota.ventas;
-        const cliente = venta.clientes;
-        const producto = venta.productos;
-        const nombreGrupo = venta.grupo || 'General';
+        const venta = cuota.ventas || {};
+        const cliente = venta.clientes || {};
+        const producto = venta.productos || {};
+        const nombreGrupo = escaparHtml(venta.grupo || 'General');
+        const orden = escaparHtml(venta.numero_orden_entrega || 'N/D');
+        const nombreCliente = escaparHtml(cliente.nombre_completo || 'Sin nombre');
+        const cedula = escaparHtml(cliente.cedula || 'N/D');
+        const nombreProducto = escaparHtml(producto.modelo || 'N/D');
+        const numeroCuota = escaparHtml(cuota.numero_cuota);
+        const monto = escaparHtml(cuota.monto_esperado);
+        const fechaVencimiento = escaparHtml(cuota.fecha_vencimiento);
         const enRevision = cuota.estado_verificacion === 'en_revision';
 
         const tRec = `🔔 *IbotStore - Recordatorio de Cuota*\n\nHola *${cliente.nombre_completo}*, te recordamos tu cuota N° *${cuota.numero_cuota}* por *$${cuota.monto_esperado}* con vencimiento el *${cuota.fecha_vencimiento}*.\n¡Atentos a tu pago!`;
@@ -226,36 +264,43 @@ export async function cargarCuotasPendientes() {
                 <span class="text-xs bg-emerald-950/80 text-emerald-300 border border-emerald-800/60 px-2 py-0.5 rounded-md font-semibold flex items-center gap-1">
                     <i data-lucide="layers" class="w-3 h-3"></i> ${nombreGrupo}
                 </span>
-                <span class="text-xs text-slate-400">Orden #${venta.numero_orden_entrega}</span>
+                <span class="text-xs text-slate-400">Orden #${orden}</span>
             </div>
             <div class="flex justify-between items-start pt-1">
                 <div>
                     <div class="flex items-center gap-1.5">
-                        <span class="text-xs text-emerald-400 font-semibold">Cuota ${cuota.numero_cuota}</span>
+                        <span class="text-xs text-emerald-400 font-semibold">Cuota ${numeroCuota}</span>
                         ${enRevision ? '<span class="text-[9px] bg-amber-950 text-amber-300 border border-amber-700 px-1.5 py-0.2 rounded font-bold">En Revisión</span>' : ''}
                     </div>
-                    <h3 class="font-bold text-base text-white mt-0.5">${cliente.nombre_completo}</h3>
-                    <p class="text-xs text-slate-400">Cédula: ${cliente.cedula || 'N/D'} | Prod: ${producto ? producto.modelo : 'N/D'}</p>
+                    <h3 class="font-bold text-base text-white mt-0.5">${nombreCliente}</h3>
+                    <p class="text-xs text-slate-400">Cédula: ${cedula} | Prod: ${nombreProducto}</p>
                 </div>
                 <div class="text-right">
-                    <span class="text-base font-bold text-white">$${cuota.monto_esperado}</span>
-                    <p class="text-xs text-slate-400 mt-0.5">Vence: ${cuota.fecha_vencimiento}</p>
+                    <span class="text-base font-bold text-white">$${monto}</span>
+                    <p class="text-xs text-slate-400 mt-0.5">Vence: ${fechaVencimiento}</p>
                 </div>
             </div>
             
-            <button onclick="marcarPagada('${cuota.id}')" class="mt-2 w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1 shadow">
+            <button type="button" data-action="marcar-pagada" class="mt-2 w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1 shadow">
                 <i data-lucide="check-circle" class="w-4 h-4"></i> Registrar Pago
             </button>
 
             <div class="grid grid-cols-2 gap-2 mt-2">
-                <button onclick="enviarMensajeWhatsAppAPI('${cliente.telefono_whatsapp}', ${JSON.stringify(tRec)}, 'recordatorio_cuota')" class="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition cursor-pointer">
+                <button type="button" data-action="recordar" class="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition cursor-pointer">
                     <i data-lucide="message-circle" class="w-4 h-4 text-amber-400"></i> Recordar
                 </button>
-                <button onclick="enviarMensajeWhatsAppAPI('${cliente.telefono_whatsapp}', ${JSON.stringify(tCon)}, 'confirmacion_pago')" class="bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-800/60 text-emerald-300 py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition cursor-pointer">
+                <button type="button" data-action="avisar-pago" class="bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-800/60 text-emerald-300 py-1.5 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition cursor-pointer">
                     <i data-lucide="send" class="w-4 h-4 text-emerald-400"></i> Avisar Pago
                 </button>
             </div>
         `;
+        card.querySelector('[data-action="marcar-pagada"]').addEventListener('click', () => marcarPagada(cuota.id));
+        card.querySelector('[data-action="recordar"]').addEventListener('click', () => {
+            enviarMensajeWhatsAppAPI(cliente.telefono_whatsapp, tRec, 'recordatorio_cuota');
+        });
+        card.querySelector('[data-action="avisar-pago"]').addEventListener('click', () => {
+            enviarMensajeWhatsAppAPI(cliente.telefono_whatsapp, tCon, 'confirmacion_pago');
+        });
         contenedor.appendChild(card);
     });
     window.lucide.createIcons();

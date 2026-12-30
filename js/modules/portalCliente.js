@@ -1,4 +1,5 @@
 import { supabaseClient } from '../config/supabase.js';
+import { escaparHtml, validarTelefonoVE } from '../utils/seguridad.js';
 
 let clienteActual = null;
 let ventaActual = null;
@@ -6,12 +7,13 @@ let cuotasCliente = [];
 
 export async function buscarClientePorTelefono(telParam = null) {
     const telefonoOriginal = telParam || document.getElementById('input_telefono').value.trim();
-    if (!telefonoOriginal) {
-        alert('Por favor ingresa un número de teléfono.');
+    const telefonoNormalizado = validarTelefonoVE(telefonoOriginal);
+    if (!telefonoNormalizado) {
+        alert('Ingresa un número venezolano válido.');
         return;
     }
 
-    const telDigitos = telefonoOriginal.replace(/\D/g, '');
+    const telDigitos = telefonoNormalizado;
     const busquedaParcial = telDigitos.slice(-10);
 
     const { data: clientes, error: errCli } = await supabaseClient
@@ -88,6 +90,10 @@ export function renderizarCuotasCliente() {
 
     cuotasCliente.forEach(c => {
         const enRevision = !c.pagada && c.estado_verificacion === 'en_revision';
+        const numeroCuota = escaparHtml(c.numero_cuota);
+        const fechaVencimiento = escaparHtml(c.fecha_vencimiento);
+        const referenciaPago = escaparHtml(c.referencia_pago || '');
+        const montoEsperado = escaparHtml(c.monto_esperado);
         let badgeClase = 'bg-amber-950 text-amber-400 border border-amber-800';
         let badgeTexto = 'Pendiente';
 
@@ -104,12 +110,12 @@ export function renderizarCuotasCliente() {
 
         item.innerHTML = `
             <div>
-                <span class="font-bold text-white">Cuota N° ${c.numero_cuota}</span>
-                <p class="text-slate-400 text-[10px]">Vencimiento: ${c.fecha_vencimiento}</p>
-                ${c.referencia_pago ? `<p class="text-slate-500 text-[10px] font-mono">Ref: ${c.referencia_pago}</p>` : ''}
+                <span class="font-bold text-white">Cuota N° ${numeroCuota}</span>
+                <p class="text-slate-400 text-[10px]">Vencimiento: ${fechaVencimiento}</p>
+                ${referenciaPago ? `<p class="text-slate-500 text-[10px] font-mono">Ref: ${referenciaPago}</p>` : ''}
             </div>
             <div class="text-right">
-                <span class="font-bold text-white block">$${c.monto_esperado}</span>
+                <span class="font-bold text-white block">$${montoEsperado}</span>
                 <span class="px-2 py-0.5 rounded text-[10px] font-semibold inline-block mt-0.5 ${badgeClase}">
                     ${badgeTexto}
                 </span>

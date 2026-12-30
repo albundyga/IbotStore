@@ -3,6 +3,13 @@ import { obtenerCatalogoProductos } from './productos.js';
 import { generarContratoPDF } from '../services/pdfContrato.js';
 import { enviarMensajeWhatsAppAPI, enviarDocumentoWhatsAppAPI } from '../services/whatsapp.js';
 import { cambiarVista } from '../utils/ui.js';
+import {
+    validarImagen,
+    validarEmail,
+    validarMonto,
+    validarTexto,
+    validarTelefonoVE
+} from '../utils/seguridad.js';
 
 export function calcularCuota() {
     const total = parseFloat(document.getElementById('precio_total').value) || 0;
@@ -32,22 +39,50 @@ export async function guardarVenta(e) {
     btnSubmit.innerHTML = 'Guardando, archivando PDF y enviando...';
 
     const grupoSeleccionado = document.getElementById('grupo_select').value;
-    const n_orden = document.getElementById('n_orden').value;
-    const nombre = document.getElementById('cliente_nombre').value.trim();
-    const cedula = document.getElementById('cliente_cedula').value.trim();
-    const telefono = document.getElementById('cliente_tel').value.trim();
-    const direccion = document.getElementById('cliente_direccion').value.trim();
-    const email = document.getElementById('cliente_email').value.trim();
+    const n_orden = validarTexto(document.getElementById('n_orden').value, { maximo: 30 });
+    const nombre = validarTexto(document.getElementById('cliente_nombre').value, { maximo: 120 });
+    const cedula = validarTexto(document.getElementById('cliente_cedula').value, { maximo: 20 });
+    const telefono = validarTelefonoVE(document.getElementById('cliente_tel').value);
+    const direccion = validarTexto(document.getElementById('cliente_direccion').value, { maximo: 300 });
+    const email = validarEmail(document.getElementById('cliente_email').value);
     const inputFile = document.getElementById('cliente_foto_file');
     const productoId = document.getElementById('producto_select').value;
-    const precioTotal = parseFloat(document.getElementById('precio_total').value);
-    const cantCuotas = parseInt(document.getElementById('cant_cuotas').value);
-    const valorCuota = parseFloat(document.getElementById('valor_cuota').value);
-    const frecuencia = document.getElementById('frecuencia').value;
-    const fechaInicio = document.getElementById('fecha_inicio').value;
+    const precioTotal = validarMonto(document.getElementById('precio_total').value);
+    const cantCuotas = Number.parseInt(document.getElementById('cant_cuotas').value, 10);
+    const valorCuota = validarMonto(document.getElementById('valor_cuota').value);
+    const frecuencia = validarTexto(document.getElementById('frecuencia').value, { maximo: 30 });
+    const fechaInicio = validarTexto(document.getElementById('fecha_inicio').value, { maximo: 10 });
 
     if (!grupoSeleccionado) {
         alert('Debe seleccionar un grupo activo.');
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = textoOriginalBtn;
+        return;
+    }
+
+    if (!n_orden || !nombre || !cedula || !telefono || !direccion) {
+        alert('Completa correctamente los datos obligatorios del cliente.');
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = textoOriginalBtn;
+        return;
+    }
+    if (email === null) {
+        alert('El correo electrónico no tiene un formato válido.');
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = textoOriginalBtn;
+        return;
+    }
+
+    if (!productoId || !precioTotal || !Number.isInteger(cantCuotas) || cantCuotas < 1 || cantCuotas > 120 || !valorCuota || !frecuencia || !fechaInicio) {
+        alert('Revisa el producto, los montos y el plan de cuotas.');
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = textoOriginalBtn;
+        return;
+    }
+
+    const errorImagen = validarImagen(inputFile.files?.[0]);
+    if (inputFile.files?.length && errorImagen) {
+        alert(errorImagen);
         btnSubmit.disabled = false;
         btnSubmit.innerHTML = textoOriginalBtn;
         return;
