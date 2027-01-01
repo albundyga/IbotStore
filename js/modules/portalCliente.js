@@ -5,16 +5,48 @@ let clienteActual = null;
 let ventaActual = null;
 let cuotasCliente = [];
 
+function refrescarIconos() {
+    window.lucide?.createIcons?.();
+}
+
+function esUrlSegura(url) {
+    if (!url || typeof url !== 'string') return false;
+    try {
+        const parsed = new URL(url, window.location.origin);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch {
+        return false;
+    }
+}
+
+async function extraerMensajeErrorFunction(error, data) {
+    if (data && typeof data === 'object' && data.message) {
+        return String(data.message);
+    }
+
+    if (error?.context && typeof error.context.json === 'function') {
+        try {
+            const payload = await error.context.json();
+            if (payload?.message) return String(payload.message);
+        } catch {
+            // Ignorar si el cuerpo no es JSON válido
+        }
+    }
+
+    return error?.message || 'Error de comunicación con el servidor.';
+}
+
 export async function buscarClientePorTelefono(telParam = null) {
-    const telefonoOriginal = telParam || document.getElementById('input_telefono').value.trim();
+    const inputTel = document.getElementById('input_telefono');
+    const telefonoOriginal = telParam ?? inputTel?.value?.trim() ?? '';
     const telefonoNormalizado = validarTelefonoVE(telefonoOriginal);
+
     if (!telefonoNormalizado) {
         alert('Ingresa un número venezolano válido.');
         return;
     }
 
-    const telDigitos = telefonoNormalizado;
-    const busquedaParcial = telDigitos.slice(-10);
+    const busquedaParcial = telefonoNormalizado.slice(-10);
 
     const { data: clientes, error: errCli } = await supabaseClient
         .rpc('obtener_cliente_portal', {
@@ -64,21 +96,35 @@ export async function buscarClientePorTelefono(telParam = null) {
     ventaActual = venta;
     cuotasCliente = (todasLasCuotas || []).filter(c => c.venta_id === venta.id);
 
-    document.getElementById('vista-login').classList.add('hidden');
-    document.getElementById('vista-portal').classList.remove('hidden');
-    document.getElementById('info-cliente-header').innerText = cliente.nombre_completo.split(' ')[0];
+    document.getElementById('vista-login')?.classList.add('hidden');
+    document.getElementById('vista-portal')?.classList.remove('hidden');
 
-    document.getElementById('lbl-grupo').innerText = venta.grupo || 'General';
-    document.getElementById('lbl-cliente-nombre').innerText = cliente.nombre_completo;
-    document.getElementById('lbl-orden').innerText = '#' + venta.numero_orden_entrega;
-    document.getElementById('lbl-producto').innerText = venta.productos ? venta.productos.modelo : 'N/D';
-    document.getElementById('lbl-precio-total').innerText = '$' + venta.precio_acordado;
+    const headerEl = document.getElementById('info-cliente-header');
+    if (headerEl) {
+        headerEl.textContent = (cliente.nombre_completo || '').split(' ')[0] || '';
+    }
 
-    if (venta.contrato_pdf) {
-        document.getElementById('contenedor-link-contrato').classList.remove('hidden');
-        document.getElementById('link-contrato-cliente').href = venta.contrato_pdf;
-    } else {
-        document.getElementById('contenedor-link-contrato').classList.add('hidden');
+    const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+    };
+
+    setText('lbl-grupo', venta.grupo || 'General');
+    setText('lbl-cliente-nombre', cliente.nombre_completo || 'Cliente');
+    setText('lbl-orden', '#' + (venta.numero_orden_entrega ?? '0'));
+    setText('lbl-producto', venta.productos ? venta.productos.modelo : 'N/D');
+    setText('lbl-precio-total', '$' + (venta.precio_acordado ?? '0.00'));
+
+    const contContrato = document.getElementById('contenedor-link-contrato');
+    const linkContrato = document.getElementById('link-contrato-cliente');
+    if (contContrato && linkContrato) {
+        if (esUrlSegura(venta.contrato_pdf)) {
+            contContrato.classList.remove('hidden');
+            linkContrato.href = venta.contrato_pdf;
+        } else {
+            contContrato.classList.add('hidden');
+            linkContrato.removeAttribute('href');
+        }
     }
 
     renderizarCuotasCliente();
@@ -86,6 +132,7 @@ export async function buscarClientePorTelefono(telParam = null) {
 
 export function renderizarCuotasCliente() {
     const contenedor = document.getElementById('lista-cuotas-cliente');
+    if (!contenedor) return;
     contenedor.innerHTML = '';
 
     cuotasCliente.forEach(c => {
@@ -94,6 +141,7 @@ export function renderizarCuotasCliente() {
         const fechaVencimiento = escaparHtml(c.fecha_vencimiento);
         const referenciaPago = escaparHtml(c.referencia_pago || '');
         const montoEsperado = escaparHtml(c.monto_esperado);
+
         let badgeClase = 'bg-amber-950 text-amber-400 border border-amber-800';
         let badgeTexto = 'Pendiente';
 
@@ -106,7 +154,9 @@ export function renderizarCuotasCliente() {
         }
 
         const item = document.createElement('div');
-        item.className = `p-3 rounded-xl border text-xs flex justify-between items-center ${c.pagada ? 'bg-slate-800/60 border-emerald-800/40' : 'bg-slate-800 border-slate-700'}`;
+        item.className = `p-3 rounded-xl border text-xs flex justify-between items-center ${
+            c.pagada ? 'bg-slate-800/60 border-emerald-800/40' : 'bg-slate-800 border-slate-700'
+        }`;
 
         item.innerHTML = `
             <div>
@@ -123,14 +173,19 @@ export function renderizarCuotasCliente() {
         `;
         contenedor.appendChild(item);
     });
-    window.lucide.createIcons();
+
+    refrescarIconos();
 }
 
 export function abrirModalReportarPago() {
     const select = document.getElementById('select_cuota_pagar');
+    if (!select) return;
     select.innerHTML = '';
 
-    const listaPendientes = cuotasCliente.filter(c => !c.pagada && c.estado_verificacion !== 'en_revision');
+    const listaPendientes = cuotasCliente.filter(
+        c => !c.pagada && c.estado_verificacion !== 'en_revision'
+    );
+
     if (listaPendientes.length === 0) {
         alert('No tienes cuotas pendientes disponibles para reportar (o ya están en revisión).');
         return;
@@ -145,31 +200,38 @@ export function abrirModalReportarPago() {
     });
 
     select.selectedIndex = 0;
-    document.getElementById('pago_monto').value = listaPendientes[0].monto_esperado;
-    document.getElementById('pago_metodo').value = 'Binance';
+    const montoInput = document.getElementById('pago_monto');
+    if (montoInput) montoInput.value = listaPendientes[0].monto_esperado;
+
+    const metodoSelect = document.getElementById('pago_metodo');
+    if (metodoSelect) metodoSelect.value = 'Binance';
+
     cambiarMetodoPagoUI();
-    document.getElementById('modal-reportar').classList.remove('hidden');
+    document.getElementById('modal-reportar')?.classList.remove('hidden');
 }
 
 export function actualizarMontoSegunCuota() {
     const select = document.getElementById('select_cuota_pagar');
-    const opcionSeleccionada = select.options[select.selectedIndex];
-    if (opcionSeleccionada && opcionSeleccionada.dataset.monto) {
-        document.getElementById('pago_monto').value = opcionSeleccionada.dataset.monto;
+    const opcionSeleccionada = select?.options?.[select.selectedIndex];
+    const montoInput = document.getElementById('pago_monto');
+    if (opcionSeleccionada?.dataset?.monto && montoInput) {
+        montoInput.value = opcionSeleccionada.dataset.monto;
     }
 }
 
 export function cambiarMetodoPagoUI() {
-    const metodo = document.getElementById('pago_metodo').value;
+    const metodo = document.getElementById('pago_metodo')?.value;
     const banner = document.getElementById('banner-metodo-info');
     const campoBanco = document.getElementById('campo-banco-origen');
     const lblRef = document.getElementById('lbl-referencia');
     const inputRef = document.getElementById('pago_referencia');
     const btnSubmit = document.getElementById('btn-submit-pago');
 
+    if (!banner || !lblRef || !inputRef || !btnSubmit) return;
+
     if (metodo === 'Binance') {
-        campoBanco.classList.add('hidden');
-        lblRef.innerText = 'Order ID / TxID de Binance';
+        campoBanco?.classList.add('hidden');
+        lblRef.textContent = 'Order ID / TxID de Binance';
         inputRef.placeholder = 'Ej. 469025416396423168';
         banner.className = 'bg-amber-950/40 border border-amber-700/50 p-2.5 rounded-xl text-[11px] text-amber-200 space-y-1';
         banner.innerHTML = `
@@ -180,8 +242,8 @@ export function cambiarMetodoPagoUI() {
         `;
         btnSubmit.innerHTML = `<i data-lucide="zap" class="w-4 h-4"></i> Verificar Pago en Binance`;
     } else {
-        campoBanco.classList.remove('hidden');
-        lblRef.innerText = 'Número de Referencia Bancaria';
+        campoBanco?.classList.remove('hidden');
+        lblRef.textContent = 'Número de Referencia Bancaria';
         inputRef.placeholder = 'Ej. 00123456';
         banner.className = 'bg-sky-950/40 border border-sky-700/50 p-2.5 rounded-xl text-[11px] text-sky-200 space-y-1';
         banner.innerHTML = `
@@ -192,86 +254,112 @@ export function cambiarMetodoPagoUI() {
         `;
         btnSubmit.innerHTML = `<i data-lucide="send" class="w-4 h-4"></i> Enviar Comprobante a Revisión`;
     }
-    window.lucide.createIcons();
+
+    refrescarIconos();
 }
 
 export function cerrarModalReportarPago() {
-    document.getElementById('modal-reportar').classList.add('hidden');
-    document.getElementById('form-reporte-pago').reset();
+    document.getElementById('modal-reportar')?.classList.add('hidden');
+    document.getElementById('form-reporte-pago')?.reset();
 }
 
 export async function enviarReportePago(e) {
     e.preventDefault();
-    const cuotaId = document.getElementById('select_cuota_pagar').value;
-    const metodo = document.getElementById('pago_metodo').value;
-    const referencia = document.getElementById('pago_referencia').value.trim();
-    const banco = document.getElementById('pago_banco').value;
+
+    const cuotaId = document.getElementById('select_cuota_pagar')?.value?.trim() || '';
+    const metodo = document.getElementById('pago_metodo')?.value || '';
+    const referencia = document.getElementById('pago_referencia')?.value?.trim() || '';
+    const banco = document.getElementById('pago_banco')?.value || '';
 
     const btnSubmit = document.getElementById('btn-submit-pago');
-    const textoOriginal = btnSubmit.innerHTML;
-    btnSubmit.disabled = true;
+    const textoOriginal = btnSubmit ? btnSubmit.innerHTML : '';
+    if (btnSubmit) btnSubmit.disabled = true;
 
     try {
+        if (!cuotaId || !referencia) {
+            throw new Error('Selecciona una cuota e ingresa el número de referencia.');
+        }
+
         if (metodo === 'Binance') {
-            btnSubmit.innerHTML = 'Consultando API de Binance...';
+            if (btnSubmit) btnSubmit.textContent = 'Consultando API de Binance...';
 
             const { data, error } = await supabaseClient.functions.invoke('verificar-pago-binance', {
                 body: {
                     cuota_id: cuotaId,
-                    referencia: referencia
+                    referencia
                 }
             });
 
-            if (error) {
-                throw new Error(error.message || 'Error de comunicación con el servidor.');
+            if (error || !data?.ok) {
+                const msg = await extraerMensajeErrorFunction(error, data);
+                throw new Error(msg);
             }
 
-            if (data && data.ok) {
-                alert('✅ ' + data.message);
-                cuotasCliente = cuotasCliente.map(c =>
-                    String(c.id) === String(cuotaId)
-                        ? { ...c, pagada: true, metodo_pago: 'Binance', referencia_pago: referencia, estado_verificacion: 'aprobado_binance' }
-                        : c
-                );
-                cerrarModalReportarPago();
-                renderizarCuotasCliente();
-            } else {
-                alert('⚠️ ' + (data?.message || 'No se pudo verificar el pago en Binance.'));
-            }
+            const estadoVerif = data.estado_verificacion || 'aprobado_binance';
+            alert('✅ ' + (data.message || 'Pago verificado y acreditado.'));
+
+            cuotasCliente = cuotasCliente.map(c =>
+                String(c.id) === cuotaId
+                    ? {
+                        ...c,
+                        pagada: true,
+                        metodo_pago: 'Binance',
+                        referencia_pago: referencia,
+                        estado_verificacion: estadoVerif
+                    }
+                    : c
+            );
+
+            cerrarModalReportarPago();
+            renderizarCuotasCliente();
         } else {
-            btnSubmit.innerHTML = 'Enviando reporte...';
+            if (btnSubmit) btnSubmit.textContent = 'Enviando reporte...';
 
-            const metodoCompleto = `${metodo} - ${banco}`;
-            const { error } = await supabaseClient
-                .from('cuotas')
-                .update({
-                    metodo_pago: metodoCompleto,
-                    referencia_pago: referencia,
-                    estado_verificacion: 'en_revision'
-                })
-                .eq('id', cuotaId);
+            const telefonoActual =
+                clienteActual?.telefono_whatsapp ||
+                document.getElementById('input_telefono')?.value?.trim() ||
+                '';
+
+            const { data: rpcData, error } = await supabaseClient.rpc('reportar_pago_manual_cuota', {
+                p_cuota_id: cuotaId,
+                p_telefono: telefonoActual,
+                p_metodo: metodo,
+                p_banco: banco,
+                p_referencia: referencia
+            });
 
             if (error) {
-                if (error.code === '23505') {
-                    throw new Error('Ese número de referencia ya fue reportado anteriormente.');
-                }
                 throw error;
             }
 
-            alert('✅ Reporte enviado. Tu pago quedó "En Revisión" y será acreditado al verificarse en el banco.');
+            if (!rpcData?.ok) {
+                throw new Error(rpcData?.message || 'No se pudo registrar el reporte.');
+            }
+
+            const metodoCompleto = rpcData.metodo_completo || `${metodo} - ${banco}`;
+            alert('✅ ' + (rpcData.message || 'Reporte enviado. Tu pago quedó "En Revisión".'));
+
             cuotasCliente = cuotasCliente.map(c =>
-                String(c.id) === String(cuotaId)
-                    ? { ...c, metodo_pago: metodoCompleto, referencia_pago: referencia, estado_verificacion: 'en_revision' }
+                String(c.id) === cuotaId
+                    ? {
+                        ...c,
+                        metodo_pago: metodoCompleto,
+                        referencia_pago: referencia,
+                        estado_verificacion: 'en_revision'
+                    }
                     : c
             );
+
             cerrarModalReportarPago();
             renderizarCuotasCliente();
         }
     } catch (err) {
-        alert('Error: ' + err.message);
+        alert('Error: ' + (err?.message || 'No se pudo procesar el reporte.'));
     } finally {
-        btnSubmit.disabled = false;
-        btnSubmit.innerHTML = textoOriginal;
-        window.lucide.createIcons();
+        if (btnSubmit) {
+            btnSubmit.disabled = false;
+            btnSubmit.innerHTML = textoOriginal;
+        }
+        refrescarIconos();
     }
 }
