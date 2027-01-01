@@ -205,6 +205,7 @@ export async function enviarInscripcionCliente(event) {
         const email = validarEmail(document.getElementById('cli-email').value);
         const inputFile = document.getElementById('cli-foto-file');
 
+        if (!productoId) throw new Error('No se seleccionó un producto válido.');
         if (!precioTotal) throw new Error('El precio del producto no es válido.');
         if (!nombre) throw new Error('El nombre completo no es válido.');
         if (!cedula) throw new Error('La cédula no es válida.');
@@ -217,7 +218,7 @@ export async function enviarInscripcionCliente(event) {
 
         // 1. Subir la foto de la cédula al bucket de Supabase Storage ('cedulas')
         const archivo = inputFile.files[0];
-        const cedulaLimpia = String(cedula).replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+        const cedulaLimpia = String(cedula).replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
         const extension = archivo.name.split('.').pop() || 'jpg';
         const nombreArchivo = `${cedulaLimpia}_${Date.now()}.${extension}`;
 
@@ -232,80 +233,44 @@ export async function enviarInscripcionCliente(event) {
         const { data: publicURL } = supabaseClient.storage.from('cedulas').getPublicUrl(nombreArchivo);
         const fotoUrl = publicURL.publicUrl;
 
-        // 2. Verificar o registrar al cliente con admitido = false y su foto de cédula
-        let clienteId = null;
-        const { data: clienteExistente } = await supabaseClient
-            .from('clientes')
-            .select('id')
-            .eq('cedula', cedula)
-            .maybeSingle();
-
-        if (clienteExistente) {
-            clienteId = clienteExistente.id;
-            await supabaseClient.from('clientes').update({ 
-                nombre_completo: nombre, 
-                telefono_whatsapp: telefono, 
-                direccion: direccion, 
-                email: email,
-                foto_cedula: fotoUrl,
-                admitido: false 
-            }).eq('id', clienteId);
-        } else {
-            const { error: errCliente } = await supabaseClient
-                .from('clientes')
-                .insert([{ 
-                    nombre_completo: nombre, 
-                    cedula: cedula, 
-                    telefono_whatsapp: telefono, 
-                    direccion: direccion, 
-                    email: email,
-                    foto_cedula: fotoUrl,
-                    admitido: false 
-                }]);
-
-            if (errCliente) throw new Error('Error al registrar datos del cliente: ' + errCliente.message);
-            
-            // Recupera el ID del cliente recién insertado usando la cédula (sin .select() encadenado al insert)
-            const { data: clienteCreado } = await supabaseClient
-                .from('clientes')
-                .select('id')
-                .eq('cedula', cedula)
-                .maybeSingle();
-
-            if (clienteCreado) {
-                clienteId = clienteCreado.id;
-                }
-            }
-            
-
-        // 3. Registrar la venta en estado pendiente ('por_aprobar')
-        const valorCuota = (precioTotal / 10).toFixed(2);
+        // 2. Registrar cliente y venta en estado 'por_aprobar' vía RPC SECURITY DEFINER
+        const cantidadCuotas = 10;
+        const valorCuota = Number((precioTotal / cantidadCuotas).toFixed(2));
         const fechaHoy = new Date().toISOString().split('T')[0];
 
-        const { error: errVenta } = await supabaseClient
-            .from('ventas')
-            .insert([{
-                grupo: 'Por Asignar',
-                numero_orden_entrega: '0',
-                cliente_id: clienteId,
-                producto_id: productoId,
-                precio_acordado: precioTotal,
-                cantidad_cuotas: 10,
-                valor_cuota: valorCuota,
-                frecuencia: 'Mensual',
-                fecha_inicio: fechaHoy,
-                estado: 'por_aprobar'
-            }]);
+        const { data: resRpc, error: errRpc } = await supabaseClient.rpc(
+            'registrar_solicitud_inscripcion',
+            {
+                p_nombre_completo: nombre,
+                p_cedula: cedulaLimpia,
+                p_telefono_whatsapp: telefono,
+                p_direccion: direccion,
+                p_email: email || null,
+                p_foto_cedula: fotoUrl,
+                p_producto_id: productoId,
+                p_grupo: 'Por Asignar',
+                p_precio_acordado: precioTotal,
+                p_cantidad_cuotas: cantidadCuotas,
+                p_valor_cuota: valorCuota,
+                p_frecuencia: 'Mensual',
+                p_fecha_inicio: fechaHoy
+            }
+        );
 
-        if (errVenta) throw new Error('Error al registrar la venta: ' + errVenta.message);
+        if (errRpc) {
+            throw new Error('Error al registrar la solicitud: ' + errRpc.message);
+        }
+        if (!resRpc?.ok) {
+            throw new Error(resRpc?.message || 'No se pudo completar la solicitud.');
+        }
 
-        // 4. Generar notificación automática de WhatsApp para el administrador
-        const telefonoAdmin = "584243752291"; // número real de administrador
+        // 3. Generar notificación automática de WhatsApp para el administrador
+        const telefonoAdmin = '584243752291'; // número real de administrador
         const mensajeWhatsApp = `*¡NUEVA INSCRIPCIÓN DESDE EL CATÁLOGO!*%0A%0A` +
             `📱 *Equipo:* ${modeloNombre}%0A` +
-            `💰 *Precio Ref:* $${precioTotal.toFixed(2)} (Cuota est.: $${valorCuota})%0A%0A` +
+            `💰 *Precio Ref:* $${precioTotal.toFixed(2)} (Cuota est.: $${valorCuota.toFixed(2)})%0A%0A` +
             `👤 *Cliente:* ${nombre}%0A` +
-            `🪪 *Cédula:* ${cedula}%0A` +
+            `🪪 *Cédula:* ${cedulaLimpia}%0A` +
             `📞 *Teléfono:* ${telefono}%0A` +
             `📍 *Dirección:* ${direccion}%0A` +
             `📧 *Correo:* ${email || 'No proporcionado'}%0A` +
@@ -315,12 +280,12 @@ export async function enviarInscripcionCliente(event) {
         if (telefonoAdmin) {
             window.ultimoTelefonoContrato = telefonoAdmin;
             await enviarMensajeWhatsAppAPI(telefonoAdmin, mensajeWhatsApp, 'nueva_inscripcion_catalogo');
-        }  
+        }
+
         alert(`¡Solicitud enviada con éxito, ${nombre}!\nTu inscripción para el equipo ${modeloNombre} ha sido registrada correctamente.`);
-        
+
         cerrarInscripcionCliente();
         document.getElementById('form-inscripcion-cliente').reset();
-
     } catch (err) {
         console.error('Error en inscripción:', err);
         alert(`No se pudo completar la solicitud: ${err.message}`);
