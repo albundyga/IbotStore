@@ -9,9 +9,9 @@ const CUPO_MAXIMO_GRUPO = 10;
 
 export async function actualizarContadorInscripciones() {
     try {
-        const { data, error } = await supabaseClient
+        const { count, error } = await supabaseClient
             .from('clientes')
-            .select('id')
+            .select('id', { count: 'exact', head: true })
             .eq('admitido', false);
 
         if (error) throw error;
@@ -19,8 +19,9 @@ export async function actualizarContadorInscripciones() {
         const badge = document.getElementById('badge-por-admitir');
         if (!badge) return;
 
-        if (data && data.length > 0) {
-            badge.innerText = data.length;
+        const total = count || 0;
+        if (total > 0) {
+            badge.textContent = String(total);
             badge.classList.remove('hidden');
         } else {
             badge.classList.add('hidden');
@@ -30,15 +31,14 @@ export async function actualizarContadorInscripciones() {
     }
 }
 
-export async function abrirModalInscripciones() {
-    document.getElementById('modal-inscripciones').classList.remove('hidden');
+export async function cargarInscripcionesPendientes() {
     const contenedor = document.getElementById('lista-inscripciones-pendientes');
     if (!contenedor) return;
 
     contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-6">Cargando solicitudes y grupos...</p>';
 
     try {
-        const [{ data: gruposActivos }, conteoActivas, { data: ventas, error }] = await Promise.all([
+        const [{ data: gruposActivos, error: errGrupos }, conteoActivas, { data: ventas, error }] = await Promise.all([
             supabaseClient
                 .from('grupos')
                 .select('grupo, activo')
@@ -62,6 +62,7 @@ export async function abrirModalInscripciones() {
                 .eq('estado', 'por_aprobar')
         ]);
 
+        if (errGrupos) throw errGrupos;
         if (error) throw error;
 
         const pendientes = ventas ? ventas.filter(v => v.clientes && v.clientes.admitido === false) : [];
@@ -95,9 +96,9 @@ export async function abrirModalInscripciones() {
                         <strong class="text-white text-sm block">${escaparHtml(cli.nombre_completo || 'Sin nombre')}</strong>
                         <span class="text-[10px] text-sky-400 font-mono">Cédula: ${escaparHtml(cli.cedula || 'N/A')}</span>
                     </div>
-                    <span class="text-emerald-400 font-bold text-xs">$${parseFloat(v.precio_acordado || 0).toFixed(2)}</span>
+                    <span class="text-emerald-400 font-bold text-xs">$${Number(v.precio_acordado || 0).toFixed(2)}</span>
                 </div>
-                
+
                 <div class="text-[11px] text-slate-300 space-y-0.5">
                     <p><strong>Teléfono:</strong> ${escaparHtml(cli.telefono_whatsapp || 'N/A')}</p>
                     <p><strong>Solicitud Catálogo:</strong> ${escaparHtml(v.grupo || 'N/A')}</p>
@@ -134,9 +135,13 @@ export async function abrirModalInscripciones() {
     }
 }
 
+export async function abrirModalInscripciones() {
+    document.getElementById('modal-inscripciones')?.classList.remove('hidden');
+    await cargarInscripcionesPendientes();
+}
+
 export function cerrarModalInscripciones() {
-    const modal = document.getElementById('modal-inscripciones');
-    if (modal) modal.classList.add('hidden');
+    document.getElementById('modal-inscripciones')?.classList.add('hidden');
 }
 
 export async function aprobarInscripcion(clienteId, ventaId) {
@@ -155,7 +160,6 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
     if (!confirm(`¿Deseas aprobar la inscripción y asignar al participante al grupo "${grupoSeleccionado}"?`)) return;
 
     try {
-        // 1. Obtener la información completa de la venta y el cliente desde Supabase
         const { data: ventaInfo, error: errFetch } = await supabaseClient
             .from('ventas')
             .select(`
@@ -168,6 +172,8 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
         if (errFetch || !ventaInfo) throw new Error('No se pudo recuperar la información de la venta.');
 
         const cli = ventaInfo.clientes;
+        if (!cli) throw new Error('No se pudo recuperar la información del cliente.');
+
         const nombre = cli.nombre_completo;
         const cedula = cli.cedula;
         const telefono = cli.telefono_whatsapp;
@@ -181,7 +187,6 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
         const fechaInicio = ventaInfo.fecha_inicio;
         const productoId = ventaInfo.producto_id;
 
-        // 2. Activar la venta primero (el trigger en Supabase valida cupo < 10, cierra el grupo al llegar a 10 y genera las cuotas)
         const { error: errVenta } = await supabaseClient
             .from('ventas')
             .update({
@@ -192,7 +197,6 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
 
         if (errVenta) throw errVenta;
 
-        // 3. Marcar cliente como admitido (true)
         const { error: errCli } = await supabaseClient
             .from('clientes')
             .update({ admitido: true })
@@ -203,7 +207,6 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
         const prodObj = obtenerCatalogoProductos().find(p => p.id == productoId);
         const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
 
-        // 4. Generar el PDF nativo con jsPDF
         const { pdfBase64Limpio, pdfBlob } = generarContratoPDF({
             nombre,
             cedula,
@@ -218,9 +221,8 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
             fechaInicio
         });
 
-        // 5. Subir el PDF al bucket 'contratos' en Supabase Storage y guardar URL
         try {
-            const nombreArchivoPdf = `${Date.now()}_Contrato_${nombre.replace(/\s+/g, '_')}.pdf`;
+            const nombreArchivoPdf = `${Date.now()}_Contrato_${String(nombre).replace(/\s+/g, '_')}.pdf`;
             const { error: errUploadPdf } = await supabaseClient.storage
                 .from('contratos')
                 .upload(nombreArchivoPdf, pdfBlob, { contentType: 'application/pdf' });
@@ -231,10 +233,11 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
                     .getPublicUrl(nombreArchivoPdf);
 
                 if (urlPdfData?.publicUrl) {
-                    await supabaseClient
+                    const { error: errUrl } = await supabaseClient
                         .from('ventas')
                         .update({ contrato_pdf: urlPdfData.publicUrl })
                         .eq('id', ventaId);
+                    if (errUrl) console.warn('Aviso guardando contrato_pdf:', errUrl.message);
                 }
             } else {
                 console.warn('No se pudo archivar el PDF en Supabase Storage:', errUploadPdf.message);
@@ -243,17 +246,14 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
             console.warn('Aviso al guardar copia en Storage:', storageErr);
         }
 
-        // 6. Mensaje de Bienvenida exacto
         const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro aprobado en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://ibotstore.san.co.ve/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
 
-        // 7. Enviar Mensaje de Bienvenida por WhatsApp (silencioso)
         await enviarMensajeWhatsAppAPI(telefono, mensajeBienvenida, 'bienvenida_venta', true);
 
-        // 8. Enviar PDF por WhatsApp vía Evolution API
         const pdfEnviado = await enviarDocumentoWhatsAppAPI(
             telefono,
             pdfBase64Limpio,
-            `Contrato_IbotStore_${nombre.replace(/\s+/g, '_')}.pdf`,
+            `Contrato_IbotStore_${String(nombre).replace(/\s+/g, '_')}.pdf`,
             `📄 Contrato Oficial de Compra Programada - ${nombre}`
         );
 
@@ -263,8 +263,10 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
             alert('⚠️ Inscripción aprobada y guardada, pero hubo un problema enviando el PDF por WhatsApp.');
         }
 
-        abrirModalInscripciones();
-        actualizarContadorInscripciones();
+        await Promise.all([
+            cargarInscripcionesPendientes(),
+            actualizarContadorInscripciones()
+        ]);
 
         if (typeof window.cargarCuotasPendientes === 'function') {
             window.cargarCuotasPendientes();
@@ -278,12 +280,23 @@ export async function rechazarInscripcion(clienteId, ventaId) {
     if (!confirm('¿Estás seguro de rechazar y eliminar esta solicitud?')) return;
 
     try {
-        await supabaseClient.from('ventas').delete().eq('id', ventaId);
-        await supabaseClient.from('clientes').delete().eq('id', clienteId);
+        const { error: errVenta } = await supabaseClient
+            .from('ventas')
+            .delete()
+            .eq('id', ventaId);
+        if (errVenta) throw errVenta;
+
+        const { error: errCli } = await supabaseClient
+            .from('clientes')
+            .delete()
+            .eq('id', clienteId);
+        if (errCli) throw errCli;
 
         alert('Solicitud rechazada y eliminada.');
-        abrirModalInscripciones();
-        actualizarContadorInscripciones();
+        await Promise.all([
+            cargarInscripcionesPendientes(),
+            actualizarContadorInscripciones()
+        ]);
     } catch (err) {
         alert('Error al rechazar: ' + err.message);
     }
