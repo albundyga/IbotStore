@@ -1,18 +1,33 @@
 import { supabaseClient } from '../config/supabase.js';
 import { actualizarContadorAprobaciones } from './cuotas.js';
 import { abrirFichaClienteDesdeData } from './grupos.js';
+import { escaparHtml } from '../utils/seguridad.js';
 
 let resultadosBusquedaActual = [];
 
+function esUrlSegura(url) {
+    if (!url || typeof url !== 'string') return false;
+    try {
+        const parsed = new URL(url, window.location.origin);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch {
+        return false;
+    }
+}
+
 export function abrirModalBuscador() {
-    document.getElementById('modal-buscador').classList.remove('hidden');
-    document.getElementById('input-buscar-cliente').value = '';
-    document.getElementById('resultados-busqueda-cliente').innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Escribe un nombre para buscar...</p>';
-    setTimeout(() => document.getElementById('input-buscar-cliente').focus(), 100);
+    document.getElementById('modal-buscador')?.classList.remove('hidden');
+    const input = document.getElementById('input-buscar-cliente');
+    const resultados = document.getElementById('resultados-busqueda-cliente');
+    if (input) input.value = '';
+    if (resultados) {
+        resultados.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Escribe un nombre para buscar...</p>';
+        setTimeout(() => input.focus(), 100);
+    }
 }
 
 export function cerrarModalBuscador() {
-    document.getElementById('modal-buscador').classList.add('hidden');
+    document.getElementById('modal-buscador')?.classList.add('hidden');
 }
 
 export function abrirFichaClienteBuscador(indexCliente, indexVenta = 0) {
@@ -26,9 +41,11 @@ export function abrirFichaClienteBuscador(indexCliente, indexVenta = 0) {
 window.abrirFichaClienteBuscador = abrirFichaClienteBuscador;
 
 export async function buscarClienteFiltro() {
-    const query = document.getElementById('input-buscar-cliente').value.trim();
+    const input = document.getElementById('input-buscar-cliente');
     const contenedor = document.getElementById('resultados-busqueda-cliente');
+    if (!input || !contenedor) return;
 
+    const query = input.value.trim();
     if (query.length < 2) {
         contenedor.innerHTML = '<p class="text-center text-xs text-slate-500 py-4">Escribe al menos 2 letras...</p>';
         return;
@@ -50,7 +67,7 @@ export async function buscarClienteFiltro() {
         .limit(10);
 
     if (error) {
-        contenedor.innerHTML = `<p class="text-center text-xs text-red-400 py-4">Error: ${error.message}</p>`;
+        contenedor.innerHTML = `<p class="text-center text-xs text-red-400 py-4">Error: ${escaparHtml(error.message)}</p>`;
         return;
     }
 
@@ -67,70 +84,124 @@ export async function buscarClienteFiltro() {
         const card = document.createElement('div');
         card.className = 'bg-slate-900 border border-slate-700 hover:border-sky-500/60 p-3 rounded-xl space-y-2 transition';
 
+        const telDigitos = String(cliente.telefono_whatsapp || '').replace(/\D/g, '');
         const telCodificado = encodeURIComponent(cliente.telefono_whatsapp || '');
         const contratosUrls = (cliente.ventas || []).map(v => v.contrato_pdf).filter(Boolean).join(',');
-        const cedulaEscapada = String(cliente.cedula || '').replace(/'/g, "\\'");
 
-        let htmlVentas = '';
+        const nombreSeguro = escaparHtml(cliente.nombre_completo || 'Sin nombre');
+        const cedulaSegura = escaparHtml(cliente.cedula || 'N/D');
+        const telSeguro = escaparHtml(cliente.telefono_whatsapp || 'N/D');
+        const dirSegura = escaparHtml(cliente.direccion || 'N/D');
+
+        const headerRow = document.createElement('div');
+        headerRow.className = 'flex justify-between items-start gap-2';
+
+        const infoBtn = document.createElement('div');
+        infoBtn.className = 'cursor-pointer flex-1';
+        infoBtn.innerHTML = `
+            <h4 class="font-bold text-white text-xs hover:text-sky-300 transition">${nombreSeguro}</h4>
+            <p class="text-[10px] text-slate-400">Cédula: ${cedulaSegura} | Tel: ${telSeguro}</p>
+        `;
+        infoBtn.addEventListener('click', () => abrirFichaClienteBuscador(idxCliente, 0));
+
+        const accionesDiv = document.createElement('div');
+        accionesDiv.className = 'flex gap-1.5 shrink-0';
+
+        const btnFicha = document.createElement('button');
+        btnFicha.type = 'button';
+        btnFicha.className = 'bg-sky-950 text-sky-300 border border-sky-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-sky-900 transition';
+        btnFicha.title = 'Abrir ficha completa';
+        btnFicha.textContent = '🪪 Ficha';
+        btnFicha.addEventListener('click', () => abrirFichaClienteBuscador(idxCliente, 0));
+
+        const linkChat = document.createElement('a');
+        linkChat.className = 'bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1';
+        linkChat.target = '_blank';
+        linkChat.rel = 'noopener noreferrer';
+        linkChat.textContent = '💬 Chat';
+        linkChat.href = telDigitos
+            ? `https://api.whatsapp.com/send?phone=${telDigitos}&text=${encodeURIComponent(`Hola ${cliente.nombre_completo || ''}, nos comunicamos de IbotStore.`)}`
+            : '#';
+
+        const btnEliminar = document.createElement('button');
+        btnEliminar.type = 'button';
+        btnEliminar.className = 'bg-rose-950 text-rose-400 border border-rose-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-rose-900 transition';
+        btnEliminar.title = 'Eliminar cliente y datos';
+        btnEliminar.textContent = '🗑️';
+        btnEliminar.addEventListener('click', () => {
+            eliminarClienteCompleto(
+                cliente.id,
+                cliente.foto_cedula || '',
+                contratosUrls,
+                cliente.cedula || ''
+            );
+        });
+
+        accionesDiv.append(btnFicha, linkChat, btnEliminar);
+        headerRow.append(infoBtn, accionesDiv);
+
+        const bodyDiv = document.createElement('div');
+        bodyDiv.className = 'mt-1';
+
+        const dirSpan = document.createElement('span');
+        dirSpan.className = 'text-[10px] text-slate-400 block cursor-pointer';
+        dirSpan.textContent = `Dir: ${dirSegura}`;
+        dirSpan.addEventListener('click', () => abrirFichaClienteBuscador(idxCliente, 0));
+        bodyDiv.appendChild(dirSpan);
+
         if (cliente.ventas && cliente.ventas.length > 0) {
             cliente.ventas.forEach((v, idxVenta) => {
-                const prodModelo = v.productos ? v.productos.modelo : 'N/D';
+                const prodModelo = escaparHtml(v.productos ? v.productos.modelo : 'N/D');
+                const grupoSeguro = escaparHtml(v.grupo || 'General');
+                const ordenSegura = escaparHtml(v.numero_orden_entrega ?? 'N/D');
                 const cuotasPendientes = v.cuotas ? v.cuotas.filter(c => !c.pagada).length : 0;
-                const linkContrato = v.contrato_pdf
-                    ? `<a href="${v.contrato_pdf}" target="_blank" class="text-emerald-400 hover:underline text-[10px] block mt-0.5">📄 Ver Contrato PDF guardado</a>`
-                    : '';
 
-                htmlVentas += `
-                    <div onclick="abrirFichaClienteBuscador(${idxCliente}, ${idxVenta})" class="bg-slate-800/80 hover:bg-slate-800 p-2 rounded-lg border border-slate-700/50 mt-1.5 text-[11px] cursor-pointer transition" title="Abrir ficha de esta orden">
-                        <div class="flex justify-between font-semibold text-emerald-400">
-                            <span>${v.grupo} (Orden #${v.numero_orden_entrega})</span>
-                            <span>Cuotas pendientes: ${cuotasPendientes}</span>
-                        </div>
-                        <p class="text-slate-300">Producto: ${prodModelo}</p>
-                        <div class="flex items-center justify-between mt-1">
-                            <a href="./cliente.html?tel=${telCodificado}" target="_blank" onclick="event.stopPropagation()" class="text-sky-400 hover:underline text-[10px]">
-                                🔗 Ver portal del cliente
-                            </a>
-                            <span class="text-[10px] text-sky-300 font-semibold">Ver ficha →</span>
-                        </div>
-                        ${linkContrato}
+                const ventaCard = document.createElement('div');
+                ventaCard.className = 'bg-slate-800/80 hover:bg-slate-800 p-2 rounded-lg border border-slate-700/50 mt-1.5 text-[11px] cursor-pointer transition';
+                ventaCard.title = 'Abrir ficha de esta orden';
+                ventaCard.innerHTML = `
+                    <div class="flex justify-between font-semibold text-emerald-400">
+                        <span>${grupoSeguro} (Orden #${ordenSegura})</span>
+                        <span>Cuotas pendientes: ${cuotasPendientes}</span>
+                    </div>
+                    <p class="text-slate-300">Producto: ${prodModelo}</p>
+                    <div class="flex items-center justify-between mt-1">
+                        <a href="./cliente.html?tel=${telCodificado}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:underline text-[10px]">
+                            🔗 Ver portal del cliente
+                        </a>
+                        <span class="text-[10px] text-sky-300 font-semibold">Ver ficha →</span>
                     </div>
                 `;
+                ventaCard.addEventListener('click', () => abrirFichaClienteBuscador(idxCliente, idxVenta));
+                ventaCard.querySelector('a')?.addEventListener('click', (ev) => ev.stopPropagation());
+
+                if (esUrlSegura(v.contrato_pdf)) {
+                    const linkContrato = document.createElement('a');
+                    linkContrato.href = v.contrato_pdf;
+                    linkContrato.target = '_blank';
+                    linkContrato.rel = 'noopener noreferrer';
+                    linkContrato.className = 'text-emerald-400 hover:underline text-[10px] block mt-0.5';
+                    linkContrato.textContent = '📄 Ver Contrato PDF guardado';
+                    linkContrato.addEventListener('click', (ev) => ev.stopPropagation());
+                    ventaCard.appendChild(linkContrato);
+                }
+
+                bodyDiv.appendChild(ventaCard);
             });
         } else {
-            htmlVentas = `
-                <div class="flex justify-between items-center mt-1">
-                    <p class="text-[11px] text-slate-400 italic">Sin ventas registradas.</p>
-                    <button type="button" onclick="abrirFichaClienteBuscador(${idxCliente}, 0)" class="text-[10px] text-sky-400 hover:underline font-semibold">
-                        Ver ficha →
-                    </button>
-                </div>
-            `;
+            const sinVentas = document.createElement('div');
+            sinVentas.className = 'flex justify-between items-center mt-1';
+            sinVentas.innerHTML = '<p class="text-[11px] text-slate-400 italic">Sin ventas registradas.</p>';
+            const verFichaBtn = document.createElement('button');
+            verFichaBtn.type = 'button';
+            verFichaBtn.className = 'text-[10px] text-sky-400 hover:underline font-semibold';
+            verFichaBtn.textContent = 'Ver ficha →';
+            verFichaBtn.addEventListener('click', () => abrirFichaClienteBuscador(idxCliente, 0));
+            sinVentas.appendChild(verFichaBtn);
+            bodyDiv.appendChild(sinVentas);
         }
 
-        card.innerHTML = `
-            <div class="flex justify-between items-start gap-2">
-                <div onclick="abrirFichaClienteBuscador(${idxCliente}, 0)" class="cursor-pointer flex-1">
-                    <h4 class="font-bold text-white text-xs hover:text-sky-300 transition">${cliente.nombre_completo}</h4>
-                    <p class="text-[10px] text-slate-400">Cédula: ${cliente.cedula || 'N/D'} | Tel: ${cliente.telefono_whatsapp}</p>
-                </div>
-                <div class="flex gap-1.5 shrink-0">
-                    <button type="button" onclick="abrirFichaClienteBuscador(${idxCliente}, 0)" class="bg-sky-950 text-sky-300 border border-sky-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-sky-900 transition" title="Abrir ficha completa">
-                        🪪 Ficha
-                    </button>
-                    <a href="https://api.whatsapp.com/send?phone=${cliente.telefono_whatsapp}&text=${encodeURIComponent('Hola ' + cliente.nombre_completo + ', nos comunicamos de IbotStore.')}" target="_blank" class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1">
-                        💬 Chat
-                    </a>
-                    <button type="button" onclick="eliminarClienteCompleto('${cliente.id}', '${cliente.foto_cedula || ''}', '${contratosUrls}', '${cedulaEscapada}')" class="bg-rose-950 text-rose-400 border border-rose-800 px-2 py-1 rounded text-[10px] font-semibold flex items-center gap-1 hover:bg-rose-900 transition" title="Eliminar cliente y datos">
-                        🗑️
-                    </button>
-                </div>
-            </div>
-            <div class="mt-1">
-                <span onclick="abrirFichaClienteBuscador(${idxCliente}, 0)" class="text-[10px] text-slate-400 block cursor-pointer">Dir: ${cliente.direccion || 'N/D'}</span>
-                ${htmlVentas}
-            </div>
-        `;
+        card.append(headerRow, bodyDiv);
         contenedor.appendChild(card);
     });
 }
@@ -141,9 +212,8 @@ export async function eliminarClienteCompleto(clienteId, fotoUrl, contratosUrls 
     try {
         const archivosCedulas = new Set();
 
-        if (fotoUrl) {
-            const partesUrl = fotoUrl.split('/');
-            const nombreArchivo = partesUrl[partesUrl.length - 1]?.split('?')[0];
+        if (fotoUrl && esUrlSegura(fotoUrl)) {
+            const nombreArchivo = fotoUrl.split('/').pop()?.split('?')[0];
             if (nombreArchivo) {
                 archivosCedulas.add(nombreArchivo);
             }
@@ -164,20 +234,27 @@ export async function eliminarClienteCompleto(clienteId, fotoUrl, contratosUrls 
         }
 
         if (archivosCedulas.size > 0) {
-            await supabaseClient
+            const { error: errRemCed } = await supabaseClient
                 .storage
                 .from('cedulas')
                 .remove(Array.from(archivosCedulas));
+            if (errRemCed) console.warn('Aviso eliminando cédulas en Storage:', errRemCed.message);
         }
 
         if (contratosUrls) {
-            const listaContratos = contratosUrls.split(',').filter(Boolean);
-            const archivosContratos = listaContratos
+            const archivosContratos = contratosUrls
+                .split(',')
+                .filter(Boolean)
+                .filter(esUrlSegura)
                 .map((url) => url.split('/').pop()?.split('?')[0])
                 .filter(Boolean);
 
             if (archivosContratos.length > 0) {
-                await supabaseClient.storage.from('contratos').remove(archivosContratos);
+                const { error: errRemCont } = await supabaseClient
+                    .storage
+                    .from('contratos')
+                    .remove(archivosContratos);
+                if (errRemCont) console.warn('Aviso eliminando contratos en Storage:', errRemCont.message);
             }
         }
 
