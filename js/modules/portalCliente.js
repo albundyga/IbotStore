@@ -46,55 +46,27 @@ export async function buscarClientePorTelefono(telParam = null) {
         return;
     }
 
-    const busquedaParcial = telefonoNormalizado.slice(-10);
-
-    const { data: clientes, error: errCli } = await supabaseClient
-        .rpc('obtener_cliente_portal', {
-            p_telefono: busquedaParcial
+    const { data: payload, error: errPortal } = await supabaseClient
+        .rpc('obtener_portal_cliente', {
+            p_telefono: telefonoNormalizado
         });
 
-    if (errCli || !clientes || clientes.length === 0) {
-        alert('No se encontró ningún cliente registrado con ese número de teléfono.');
+    if (errPortal) {
+        alert('Error al consultar el portal: ' + errPortal.message);
         return;
     }
 
-    const clienteIds = clientes.map(c => c.id);
-
-    const { data: ventas, error: errVen } = await supabaseClient
-        .from('ventas')
-        .select(`
-            *,
-            productos ( modelo, precio_referencia )
-        `)
-        .in('cliente_id', clienteIds);
-
-    if (errVen || !ventas || ventas.length === 0) {
-        alert('El cliente existe pero no tiene ninguna venta o crédito registrado.');
+    if (!payload?.ok || !payload.cliente || !payload.venta) {
+        alert(payload?.message || 'No se encontró información para ese teléfono.');
         return;
     }
 
-    const ventaIds = ventas.map(v => v.id);
-    const { data: todasLasCuotas, error: errCcuo } = await supabaseClient
-        .from('cuotas')
-        .select('*')
-        .in('venta_id', ventaIds)
-        .order('numero_cuota', { ascending: true });
-
-    if (errCcuo) {
-        alert('Error al cargar las cuotas: ' + errCcuo.message);
-        return;
-    }
-
-    const ventaConCuotas = (todasLasCuotas && todasLasCuotas.length > 0)
-        ? ventas.find(v => v.id === todasLasCuotas[0].venta_id)
-        : null;
-
-    const venta = ventaConCuotas || ventas.find(v => v.estado === 'activa') || ventas[ventas.length - 1];
-    const cliente = clientes.find(c => c.id === venta.cliente_id) || clientes[0];
+    const cliente = payload.cliente;
+    const venta = payload.venta;
 
     clienteActual = cliente;
     ventaActual = venta;
-    cuotasCliente = (todasLasCuotas || []).filter(c => c.venta_id === venta.id);
+    cuotasCliente = Array.isArray(payload.cuotas) ? payload.cuotas : [];
 
     document.getElementById('vista-login')?.classList.add('hidden');
     document.getElementById('vista-portal')?.classList.remove('hidden');
