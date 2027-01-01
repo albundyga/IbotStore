@@ -5,10 +5,47 @@ let whatsappConfigId = null;
 
 function normalizarTelefono(telefono) {
     let numeroLimpio = String(telefono || '').replace(/\D/g, '');
-    if (numeroLimpio.startsWith('0')) {
+    if (numeroLimpio.startsWith('0058')) {
+        numeroLimpio = numeroLimpio.substring(2);
+    } else if (numeroLimpio.startsWith('0')) {
         numeroLimpio = '58' + numeroLimpio.substring(1);
     }
     return numeroLimpio;
+}
+
+function decodificarTextoSeguro(texto) {
+    const raw = String(texto ?? '');
+    if (!/%[0-9A-Fa-f]{2}/.test(raw)) return raw;
+    try {
+        return decodeURIComponent(raw);
+    } catch {
+        return raw;
+    }
+}
+
+function tieneConfirmacionEnvio(data) {
+    if (!data || typeof data !== 'object' || data.error) return false;
+    return Boolean(
+        data.logged === true ||
+        data.key?.id ||
+        data.data?.key?.id ||
+        data.messageId ||
+        data.id ||
+        data.status === 'PENDING' ||
+        data.status === 'SENT' ||
+        data.status === 'DELIVERED' ||
+        data.state === 'open'
+    );
+}
+
+async function tieneSesionActiva() {
+    try {
+        const { data, error } = await supabaseClient.auth.getSession();
+        if (error) return false;
+        return Boolean(data?.session?.access_token);
+    } catch {
+        return false;
+    }
 }
 
 export async function inicializarConfigWhatsApp() {
@@ -52,6 +89,14 @@ export async function verificarEstadoWhatsApp() {
     }
 
     try {
+        if (!(await tieneSesionActiva())) {
+            if (statusText) {
+                statusText.textContent = 'Sesión requerida';
+                statusText.className = 'text-xs font-bold text-slate-400';
+            }
+            return false;
+        }
+
         const { data, error } = await supabaseClient.functions.invoke('evolution-proxy', {
             body: { action: 'status' }
         });
@@ -105,6 +150,11 @@ export async function cargarQRWhatsApp() {
     placeholder.textContent = 'Generando código QR...';
 
     try {
+        if (!(await tieneSesionActiva())) {
+            placeholder.textContent = 'Inicia sesión como administrador para generar el QR.';
+            return;
+        }
+
         const { data, error } = await supabaseClient.functions.invoke('evolution-proxy', {
             body: { action: 'qr' }
         });
@@ -129,28 +179,40 @@ export async function cargarQRWhatsApp() {
 
 export async function enviarMensajeWhatsAppAPI(telefono, texto, tipo = 'recordatorio_cuota', silencioso = false) {
     const numeroLimpio = normalizarTelefono(telefono);
+    const textoPlano = decodificarTextoSeguro(texto);
 
     try {
+        if (!(await tieneSesionActiva())) {
+            throw new Error('Sin sesión autenticado para invocar evolution-proxy');
+        }
+
         const { data, error } = await supabaseClient.functions.invoke('evolution-proxy', {
             body: {
                 action: 'sendText',
                 number: numeroLimpio,
-                text: texto,
+                text: textoPlano,
                 tipo: tipo
             }
         });
 
-        const exito = !error && !data?.error;
-
-        if (exito) {
-            if (!silencioso) alert('✅ Mensaje enviado automáticamente por WhatsApp.');
-            return true;
+        if (error || data?.error) {
+            throw new Error(data?.error || data?.message || error?.message || 'Error en API');
         }
-        throw new Error(data?.message || error?.message || 'Error en API');
+
+        if (!tieneConfirmacionEnvio(data)) {
+            throw new Error('Evolution API no confirmó el envío ni el registro en log');
+        }
+
+        if (!silencioso) alert('✅ Mensaje enviado automáticamente por WhatsApp.');
+        return true;
     } catch (error) {
-        console.warn('Fallo envío automático vía API, abriendo WhatsApp Web como respaldo:', error);
-        if (!silencioso) {
-            window.open(`https://api.whatsapp.com/send?phone=${numeroLimpio}&text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer');
+        console.warn('Respaldo a WhatsApp Web activado:', error?.message || error);
+        if (!silencioso && numeroLimpio) {
+            window.open(
+                `https://api.whatsapp.com/send?phone=${numeroLimpio}&text=${encodeURIComponent(textoPlano)}`,
+                '_blank',
+                'noopener,noreferrer'
+            );
         }
         return false;
     }
@@ -158,20 +220,26 @@ export async function enviarMensajeWhatsAppAPI(telefono, texto, tipo = 'recordat
 
 export async function enviarDocumentoWhatsAppAPI(telefono, base64, fileName, caption) {
     const numeroLimpio = normalizarTelefono(telefono);
+    const captionPlano = decodificarTextoSeguro(caption);
 
     try {
+        if (!(await tieneSesionActiva())) {
+            return false;
+        }
+
         const { data, error } = await supabaseClient.functions.invoke('evolution-proxy', {
             body: {
                 action: 'sendMedia',
                 number: numeroLimpio,
                 media: base64,
                 fileName: fileName,
-                caption: caption,
+                caption: captionPlano,
                 tipo: 'contrato_pdf'
             }
         });
 
-        return !error && !data?.error;
+        if (error || data?.error) return false;
+        return tieneConfirmacionEnvio(data);
     } catch (error) {
         console.warn('Fallo envío de documento vía API:', error);
         return false;
