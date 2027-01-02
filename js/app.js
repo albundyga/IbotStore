@@ -160,7 +160,7 @@ export async function iniciarPanelAdmin() {
     }
 
     cargarVersionGit?.();
-    inicializarConfigWhatsApp?.();
+    await inicializarConfigWhatsApp?.();
     actualizarContadorAprobaciones?.();
     actualizarContadorInscripciones?.();
 

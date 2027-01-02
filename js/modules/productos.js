@@ -1,4 +1,5 @@
 import { supabaseClient } from '../config/supabase.js';
+import { getTiendaId } from '../config/tienda.js';
 import { escaparHtml, validarMonto, validarTexto } from '../utils/seguridad.js';
 
 let catalogoProductos = [];
@@ -25,6 +26,7 @@ export async function cargarProductosEnSelect() {
     const { data, error } = await supabaseClient
         .from('productos')
         .select('id, modelo, precio_referencia')
+        .eq('tienda_id', getTiendaId())
         .order('modelo');
 
     if (error) {
@@ -54,7 +56,7 @@ export async function guardarProducto(e) {
 
     const { error } = await supabaseClient
         .from('productos')
-        .insert([{ modelo, precio_referencia: precio }]);
+        .insert([{ tienda_id: getTiendaId(), modelo, precio_referencia: precio }]);
 
     if (error) {
         alert('Error: ' + error.message);
@@ -76,6 +78,7 @@ export async function cargarCatalogoProductoModal() {
     const { data, error } = await supabaseClient
         .from('productos')
         .select('modelo, precio_referencia')
+        .eq('tienda_id', getTiendaId())
         .order('modelo');
 
     if (error) {

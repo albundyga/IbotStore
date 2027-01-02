@@ -1,4 +1,10 @@
 import { supabaseClient } from '../config/supabase.js';
+import {
+    getTiendaId,
+    getTiendaNombre,
+    getTiendaNombreArchivo,
+    construirUrlPortal
+} from '../config/tienda.js';
 import { obtenerCatalogoProductos } from './productos.js';
 import { obtenerConteoVentasActivasPorGrupo } from './grupos.js';
 import { generarContratoPDF } from '../services/pdfContrato.js';
@@ -12,6 +18,7 @@ export async function actualizarContadorInscripciones() {
         const { count, error } = await supabaseClient
             .from('ventas')
             .select('id, clientes!inner(admitido)', { count: 'exact', head: true })
+            .eq('tienda_id', getTiendaId())
             .eq('estado', 'por_aprobar')
             .eq('clientes.admitido', false);
 
@@ -43,6 +50,7 @@ export async function cargarInscripcionesPendientes() {
             supabaseClient
                 .from('grupos')
                 .select('grupo, activo')
+                .eq('tienda_id', getTiendaId())
                 .eq('activo', true)
                 .order('grupo'),
             obtenerConteoVentasActivasPorGrupo(),
@@ -60,6 +68,7 @@ export async function cargarInscripcionesPendientes() {
                     producto_id,
                     clientes (id, nombre_completo, cedula, telefono_whatsapp, direccion, email, admitido)
                 `)
+                .eq('tienda_id', getTiendaId())
                 .eq('estado', 'por_aprobar')
         ]);
 
@@ -168,6 +177,7 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
                 clientes (*)
             `)
             .eq('id', ventaId)
+            .eq('tienda_id', getTiendaId())
             .single();
 
         if (errFetch || !ventaInfo) throw new Error('No se pudo recuperar la información de la venta.');
@@ -210,19 +220,21 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
                 estado: 'activa',
                 grupo: grupoSeleccionado
             })
-            .eq('id', ventaId);
+            .eq('id', ventaId)
+            .eq('tienda_id', getTiendaId());
 
         if (errVenta) throw errVenta;
 
         const { error: errCli } = await supabaseClient
             .from('clientes')
             .update({ admitido: true })
-            .eq('id', clienteId);
+            .eq('id', clienteId)
+            .eq('tienda_id', getTiendaId());
 
         if (errCli) throw errCli;
 
         const prodObj = obtenerCatalogoProductos().find(p => p.id == productoId);
-        const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
+        const nombreModelo = prodObj ? prodObj.modelo : 'Producto';
 
         const { pdfBase64Limpio, pdfBlob } = generarContratoPDF({
             nombre,
@@ -253,7 +265,8 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
                     const { error: errUrl } = await supabaseClient
                         .from('ventas')
                         .update({ contrato_pdf: urlPdfData.publicUrl })
-                        .eq('id', ventaId);
+                        .eq('id', ventaId)
+                        .eq('tienda_id', getTiendaId());
                     if (errUrl) console.warn('Aviso guardando contrato_pdf:', errUrl.message);
                 }
             } else {
@@ -263,14 +276,14 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
             console.warn('Aviso al guardar copia en Storage:', storageErr);
         }
 
-        const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro aprobado en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://ibotstore.san.co.ve/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
+        const mensajeBienvenida = `¡Bienvenido(a) a ${getTiendaNombre()}, *${nombre}*!\n\nNos complace confirmar tu registro aprobado en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\n${construirUrlPortal(telefono)}\n\n¡Gracias por confiar en nosotros!`;
 
         await enviarMensajeWhatsAppAPI(telefono, mensajeBienvenida, 'bienvenida_venta', true);
 
         const pdfEnviado = await enviarDocumentoWhatsAppAPI(
             telefono,
             pdfBase64Limpio,
-            `Contrato_IbotStore_${String(nombre).replace(/\s+/g, '_')}.pdf`,
+            `Contrato_${getTiendaNombreArchivo()}_${String(nombre).replace(/\s+/g, '_')}.pdf`,
             `📄 Contrato Oficial de Compra Programada - ${nombre}`
         );
 
@@ -300,13 +313,15 @@ export async function rechazarInscripcion(clienteId, ventaId) {
         const { error: errVenta } = await supabaseClient
             .from('ventas')
             .delete()
-            .eq('id', ventaId);
+            .eq('id', ventaId)
+            .eq('tienda_id', getTiendaId());
         if (errVenta) throw errVenta;
 
         const { error: errCli } = await supabaseClient
             .from('clientes')
             .delete()
-            .eq('id', clienteId);
+            .eq('id', clienteId)
+            .eq('tienda_id', getTiendaId());
         if (errCli) throw errCli;
 
         alert('Solicitud rechazada y eliminada.');

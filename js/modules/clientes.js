@@ -1,4 +1,5 @@
 import { supabaseClient } from '../config/supabase.js';
+import { getTiendaId, getTiendaNombre } from '../config/tienda.js';
 import { actualizarContadorAprobaciones } from './cuotas.js';
 import { abrirFichaClienteDesdeData } from './grupos.js';
 import { escaparHtml } from '../utils/seguridad.js';
@@ -63,6 +64,7 @@ export async function buscarClienteFiltro() {
                 cuotas ( id, numero_cuota, monto_esperado, fecha_vencimiento, pagada, fecha_pago, metodo_pago, referencia_pago )
             )
         `)
+        .eq('tienda_id', getTiendaId())
         .ilike('nombre_completo', `%${query}%`)
         .limit(10);
 
@@ -120,7 +122,7 @@ export async function buscarClienteFiltro() {
         linkChat.rel = 'noopener noreferrer';
         linkChat.textContent = '💬 Chat';
         linkChat.href = telDigitos
-            ? `https://api.whatsapp.com/send?phone=${telDigitos}&text=${encodeURIComponent(`Hola ${cliente.nombre_completo || ''}, nos comunicamos de IbotStore.`)}`
+            ? `https://api.whatsapp.com/send?phone=${telDigitos}&text=${encodeURIComponent(`Hola ${cliente.nombre_completo || ''}, nos comunicamos de ${getTiendaNombre()}.`)}`
             : '#';
 
         const btnEliminar = document.createElement('button');
@@ -261,7 +263,8 @@ export async function eliminarClienteCompleto(clienteId, fotoUrl, contratosUrls 
         const { error } = await supabaseClient
             .from('clientes')
             .delete()
-            .eq('id', clienteId);
+            .eq('id', clienteId)
+            .eq('tienda_id', getTiendaId());
 
         if (error) throw error;
 

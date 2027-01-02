@@ -1,7 +1,9 @@
 import { supabaseClient } from '../config/supabase.js';
+import { getTiendaId, getTiendaNombre, getTiendaSlug } from '../config/tienda.js';
 
-let INSTANCE_NAME = 'ibotstore';
+let INSTANCE_NAME = getTiendaSlug();
 let whatsappConfigId = null;
+let whatsappConfigurado = false;
 
 function normalizarTelefono(telefono) {
     let numeroLimpio = String(telefono || '').replace(/\D/g, '');
@@ -50,28 +52,44 @@ async function tieneSesionActiva() {
 
 export async function inicializarConfigWhatsApp() {
     try {
-        const { data } = await supabaseClient
+        const { data, error } = await supabaseClient
             .from('whatsapp_config_public')
-            .select('id, instance_name, is_connected, updated_at')
-            .limit(1)
-            .single();
+            .select('id, instance_name, is_connected, updated_at, tienda_id')
+            .eq('tienda_id', getTiendaId())
+            .maybeSingle();
+
+        if (error) throw error;
 
         if (data) {
+            whatsappConfigurado = true;
             whatsappConfigId = data.id;
             if (data.instance_name) {
                 INSTANCE_NAME = data.instance_name;
             }
             const label = document.getElementById('wa-instance-label');
             if (label) label.textContent = INSTANCE_NAME;
+        } else {
+            whatsappConfigurado = false;
+            whatsappConfigId = null;
+            INSTANCE_NAME = getTiendaSlug();
+            const label = document.getElementById('wa-instance-label');
+            if (label) label.textContent = 'No configurado';
         }
     } catch (e) {
         console.warn('Iniciando verificación de WhatsApp:', e);
+        whatsappConfigurado = false;
     }
 
-    await verificarEstadoWhatsApp();
+    if (whatsappConfigurado) {
+        await verificarEstadoWhatsApp();
+    }
 }
 
 export function abrirModalWhatsApp() {
+    if (!whatsappConfigurado) {
+        alert(`WhatsApp API todavía no está configurado para ${getTiendaNombre()}.`);
+        return;
+    }
     document.getElementById('modal-whatsapp')?.classList.remove('hidden');
     verificarEstadoWhatsApp();
 }
@@ -86,6 +104,14 @@ export async function verificarEstadoWhatsApp() {
     if (statusText) {
         statusText.textContent = 'Consultando API...';
         statusText.className = 'text-xs font-bold text-amber-400';
+    }
+
+    if (!whatsappConfigurado) {
+        if (statusText) {
+            statusText.textContent = 'No configurado para esta tienda';
+            statusText.className = 'text-xs font-bold text-slate-400';
+        }
+        return false;
     }
 
     try {
@@ -149,6 +175,11 @@ export async function cargarQRWhatsApp() {
     placeholder.classList.remove('hidden');
     placeholder.textContent = 'Generando código QR...';
 
+    if (!whatsappConfigurado) {
+        placeholder.textContent = 'WhatsApp API no está configurado para esta tienda.';
+        return;
+    }
+
     try {
         if (!(await tieneSesionActiva())) {
             placeholder.textContent = 'Inicia sesión como administrador para generar el QR.';
@@ -180,6 +211,17 @@ export async function cargarQRWhatsApp() {
 export async function enviarMensajeWhatsAppAPI(telefono, texto, tipo = 'recordatorio_cuota', silencioso = false) {
     const numeroLimpio = normalizarTelefono(telefono);
     const textoPlano = decodificarTextoSeguro(texto);
+
+    if (!whatsappConfigurado) {
+        if (!silencioso && numeroLimpio) {
+            window.open(
+                `https://api.whatsapp.com/send?phone=${numeroLimpio}&text=${encodeURIComponent(textoPlano)}`,
+                '_blank',
+                'noopener,noreferrer'
+            );
+        }
+        return false;
+    }
 
     try {
         if (!(await tieneSesionActiva())) {
@@ -222,6 +264,8 @@ export async function enviarDocumentoWhatsAppAPI(telefono, base64, fileName, cap
     const numeroLimpio = normalizarTelefono(telefono);
     const captionPlano = decodificarTextoSeguro(caption);
 
+    if (!whatsappConfigurado) return false;
+
     try {
         if (!(await tieneSesionActiva())) {
             return false;
@@ -260,7 +304,7 @@ export async function probarEnvioWhatsApp() {
         btn.textContent = 'Enviando...';
     }
 
-    await enviarMensajeWhatsAppAPI(tel, '🚀 *IbotStore*: Prueba de conexión exitosa con Evolution API.', 'prueba');
+    await enviarMensajeWhatsAppAPI(tel, `🚀 *${getTiendaNombre()}*: Prueba de conexión exitosa con Evolution API.`, 'prueba');
 
     if (btn) {
         btn.disabled = false;

@@ -1,4 +1,5 @@
 import { supabaseClient } from '../config/supabase.js';
+import { getTiendaSlug, getTiendaNombre } from '../config/tienda.js';
 import {
     escaparHtml,
     validarImagen,
@@ -6,6 +7,8 @@ import {
     validarTexto,
     validarTelefonoVE
 } from '../utils/seguridad.js';
+
+let catalogoPublicoActual = [];
 
 async function extraerMensajeErrorFuncion(error) {
     if (error?.context && typeof error.context.json === 'function') {
@@ -24,10 +27,9 @@ export async function cargarCatalogoPublico() {
     if (!contenedor) return;
 
     try {
-        const { data: productos, error } = await supabaseClient
-            .from('productos')
-            .select('*')
-            .order('modelo', { ascending: true });
+        const { data: productos, error } = await supabaseClient.rpc('obtener_catalogo_tienda', {
+            p_slug: getTiendaSlug()
+        });
 
         if (error) {
             console.error('Error detallado de Supabase:', error);
@@ -35,12 +37,14 @@ export async function cargarCatalogoPublico() {
             return;
         }
 
-        if (!productos || productos.length === 0) {
+        catalogoPublicoActual = Array.isArray(productos) ? productos : [];
+
+        if (catalogoPublicoActual.length === 0) {
             contenedor.innerHTML = `<div class="col-span-full text-center py-8 text-slate-500 text-xs">No hay productos registrados en la base de datos.</div>`;
             return;
         }
 
-        const listaMostrar = productos
+        const listaMostrar = catalogoPublicoActual
             .filter(p => p.activo !== false)
             .sort((a, b) =>
                 String(a.modelo || '').localeCompare(String(b.modelo || ''), 'es', {
@@ -53,8 +57,10 @@ export async function cargarCatalogoPublico() {
         listaMostrar.forEach(p => {
             const precio = parseFloat(p.precio_referencia) || 0;
             const cuotaSugerida = (precio / 10).toFixed(2);
-            const modeloSeguro = escaparHtml(p.modelo || 'Equipo sin nombre');
-            const descripcionSegura = escaparHtml(p.descripcion_larga || 'Equipo oficial verificado con garantía IbotStore.');
+            const modeloSeguro = escaparHtml(p.modelo || 'Producto sin nombre');
+            const descripcionSegura = escaparHtml(
+                p.descripcion_larga || `Producto verificado con garantía ${getTiendaNombre()}.`
+            );
             const imagenSegura = escaparHtml(p.imagen_url || '');
 
             const card = document.createElement('div');
@@ -98,7 +104,7 @@ export async function cargarCatalogoPublico() {
             `;
             card.querySelector('.cursor-pointer').addEventListener('click', () => abrirFichaProducto(p.id));
             card.querySelector('button').addEventListener('click', () => {
-                seleccionarProductoCatalogo(p.id, p.modelo || 'Equipo', precio);
+                seleccionarProductoCatalogo(p.id, p.modelo || 'Producto', precio);
             });
             contenedor.appendChild(card);
         });
@@ -111,11 +117,22 @@ export async function cargarCatalogoPublico() {
 }
 
 export async function abrirFichaProducto(productoId) {
-    const { data: p, error } = await supabaseClient
-        .from('productos')
-        .select('*')
-        .eq('id', productoId)
-        .single();
+    let p = catalogoPublicoActual.find(item => String(item.id) === String(productoId));
+    let error = null;
+
+    if (!p) {
+        try {
+            const { data, error: rpcError } = await supabaseClient.rpc('obtener_catalogo_tienda', {
+                p_slug: getTiendaSlug()
+            });
+            error = rpcError;
+            const lista = Array.isArray(data) ? data : [];
+            catalogoPublicoActual = lista;
+            p = lista.find(item => String(item.id) === String(productoId));
+        } catch (err) {
+            error = err;
+        }
+    }
 
     if (error || !p) {
         alert('No se pudo cargar la información detallada del producto.');
@@ -124,7 +141,7 @@ export async function abrirFichaProducto(productoId) {
 
     document.getElementById('modal-ficha-titulo').innerText = p.modelo;
     document.getElementById('modal-ficha-precio').innerText = `$${parseFloat(p.precio_referencia || 0).toFixed(2)}`;
-    document.getElementById('modal-ficha-desc').innerText = p.descripcion_larga || 'Equipo verificado con garantía de funcionamiento.';
+    document.getElementById('modal-ficha-desc').innerText = p.descripcion_larga || 'Producto verificado con garantía de funcionamiento.';
 
     const imgPrincipal = document.getElementById('modal-img-principal');
     imgPrincipal.src = p.imagen_url || '';
@@ -162,7 +179,7 @@ export async function abrirFichaProducto(productoId) {
             specsCont.appendChild(row);
         });
     } else {
-        specsCont.innerHTML = `<p class="text-xs text-slate-500 italic">Especificaciones estándar garantizadas por IbotStore.</p>`;
+        specsCont.innerHTML = `<p class="text-xs text-slate-500 italic">Especificaciones estándar garantizadas por ${escaparHtml(getTiendaNombre())}.</p>`;
     }
 
     const btnInscribir = document.getElementById('modal-btn-inscribir');
@@ -245,6 +262,7 @@ export async function enviarInscripcionCliente(event) {
             'registrar-inscripcion',
             {
                 body: {
+                    tienda_slug: getTiendaSlug(),
                     nombre,
                     cedula: cedulaLimpia,
                     telefono,

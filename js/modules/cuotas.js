@@ -1,4 +1,5 @@
 import { supabaseClient } from '../config/supabase.js';
+import { getTiendaId, getTiendaNombre } from '../config/tienda.js';
 import { enviarMensajeWhatsAppAPI } from '../services/whatsapp.js';
 import { escaparHtml } from '../utils/seguridad.js';
 
@@ -6,7 +7,8 @@ export async function actualizarContadorAprobaciones() {
     try {
         const { count, error } = await supabaseClient
             .from('cuotas')
-            .select('id', { count: 'exact', head: true })
+            .select('id, ventas!inner(tienda_id)', { count: 'exact', head: true })
+            .eq('ventas.tienda_id', getTiendaId())
             .eq('pagada', false)
             .eq('estado_verificacion', 'en_revision');
 
@@ -41,12 +43,14 @@ export async function cargarPagosPorAprobar() {
         .from('cuotas')
         .select(`
             id, numero_cuota, monto_esperado, fecha_vencimiento, metodo_pago, referencia_pago, monto_pagado_bs,
-            ventas (
+            ventas!inner (
+                tienda_id,
                 grupo, numero_orden_entrega,
                 clientes ( nombre_completo, telefono_whatsapp, cedula ),
                 productos ( modelo )
             )
         `)
+        .eq('ventas.tienda_id', getTiendaId())
         .eq('pagada', false)
         .eq('estado_verificacion', 'en_revision')
         .order('fecha_vencimiento', { ascending: true });
@@ -178,7 +182,7 @@ export async function aprobarPagoManual(cuotaId, telefono, nombreCliente, numCuo
     }
 
     if (telefono) {
-        const msgRecibo = `✅ *IbotStore - Pago Verificado y Aprobado*\n\nHola *${nombreCliente}*, hemos confirmado en nuestra cuenta bancaria tu pago vía *${metodo}* (Ref: *${ref}*) correspondiente a tu cuota N° *${numCuota}* por *$${monto}*.\n\n¡Tu cuota ha sido acreditada! Gracias por tu puntualidad.`;
+        const msgRecibo = `✅ *${getTiendaNombre()} - Pago Verificado y Aprobado*\n\nHola *${nombreCliente}*, hemos confirmado en nuestra cuenta bancaria tu pago vía *${metodo}* (Ref: *${ref}*) correspondiente a tu cuota N° *${numCuota}* por *$${monto}*.\n\n¡Tu cuota ha sido acreditada! Gracias por tu puntualidad.`;
         await enviarMensajeWhatsAppAPI(telefono, msgRecibo, 'confirmacion_pago');
     } else {
         alert('✅ Pago aprobado y cuota acreditada.');
@@ -213,7 +217,7 @@ export async function rechazarPagoManual(cuotaId, telefono, nombreCliente, numCu
     }
 
     if (telefono && confirm('¿Deseas notificar al cliente por WhatsApp que su comprobante fue rechazado para que lo vuelva a enviar?')) {
-        const msgRechazo = `⚠️ *IbotStore - Comprobante No Verificado*\n\nHola *${nombreCliente}*, no pudimos confirmar en nuestra cuenta bancaria el pago reportado con referencia *${ref}* para tu cuota N° *${numCuota}*.\n\nPor favor verifica los datos de la transferencia y vuelve a reportarlo desde tu portal de cliente.`;
+        const msgRechazo = `⚠️ *${getTiendaNombre()} - Comprobante No Verificado*\n\nHola *${nombreCliente}*, no pudimos confirmar en nuestra cuenta bancaria el pago reportado con referencia *${ref}* para tu cuota N° *${numCuota}*.\n\nPor favor verifica los datos de la transferencia y vuelve a reportarlo desde tu portal de cliente.`;
         await enviarMensajeWhatsAppAPI(telefono, msgRechazo, 'rechazo_pago');
     } else {
         alert('Reporte rechazado. La cuota volvió a estar disponible para reportar.');
@@ -233,12 +237,14 @@ export async function cargarCuotasPendientes() {
         .from('cuotas')
         .select(`
             id, numero_cuota, monto_esperado, fecha_vencimiento, pagada, estado_verificacion, monto_pagado_bs,
-            ventas (
+            ventas!inner (
+                tienda_id,
                 grupo, numero_orden_entrega,
                 clientes ( nombre_completo, telefono_whatsapp, cedula ),
                 productos ( modelo )
             )
         `)
+        .eq('ventas.tienda_id', getTiendaId())
         .eq('pagada', false)
         .order('fecha_vencimiento', { ascending: true })
         .limit(30);
@@ -276,8 +282,8 @@ export async function cargarCuotasPendientes() {
                       maximumFractionDigits: 2
                   });
 
-        const tRec = `🔔 *IbotStore - Recordatorio de Cuota*\n\nHola *${cliente.nombre_completo}*, te recordamos tu cuota N° *${cuota.numero_cuota}* por *$${cuota.monto_esperado}* con vencimiento el *${cuota.fecha_vencimiento}*.\n¡Atentos a tu pago!`;
-        const tCon = `✅ *IbotStore - Pago Recibido*\n\nHola *${cliente.nombre_completo}*, confirmamos recibido el pago de tu cuota N° *${cuota.numero_cuota}* por *$${cuota.monto_esperado}*.\n¡Gracias por tu puntualidad!`;
+        const tRec = `🔔 *${getTiendaNombre()} - Recordatorio de Cuota*\n\nHola *${cliente.nombre_completo}*, te recordamos tu cuota N° *${cuota.numero_cuota}* por *$${cuota.monto_esperado}* con vencimiento el *${cuota.fecha_vencimiento}*.\n¡Atentos a tu pago!`;
+        const tCon = `✅ *${getTiendaNombre()} - Pago Recibido*\n\nHola *${cliente.nombre_completo}*, confirmamos recibido el pago de tu cuota N° *${cuota.numero_cuota}* por *$${cuota.monto_esperado}*.\n¡Gracias por tu puntualidad!`;
 
         const card = document.createElement('div');
         card.className = 'bg-slate-800 border border-slate-700/60 p-4 rounded-xl shadow-md space-y-2';

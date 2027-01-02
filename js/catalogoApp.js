@@ -1,5 +1,6 @@
 import { cargarVersionGit } from './utils/ui.js';
 import { validarTelefonoVE } from './utils/seguridad.js';
+import { initTienda, aplicarBrandingTienda } from './config/tienda.js';
 import {
     cargarCatalogoPublico,
     abrirFichaProducto,
@@ -38,7 +39,10 @@ Object.assign(window, {
     normalizarTelefonoVE
 });
 
-window.addEventListener('DOMContentLoaded', () => {
+await initTienda();
+aplicarBrandingTienda();
+
+function iniciarCatalogo() {
     if (window.lucide) window.lucide.createIcons();
 
     // Sincronizar versión desde la etiqueta fija centralizada en ui.js
@@ -54,4 +58,6 @@ window.addEventListener('DOMContentLoaded', () => {
             inputTel.value = normalizarTelefonoVE(inputTel.value);
         });
     }
-});
+}
+
+iniciarCatalogo();

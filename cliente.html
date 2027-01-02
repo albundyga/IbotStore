@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Portal del Cliente - IbotStore</title>
+    <title>Portal del Cliente</title>
     <!-- Ícono en la pestaña del navegador -->
     <link rel="icon" type="image/png" href="./logo.png">
     <!-- Tailwind CSS -->
@@ -13,13 +13,13 @@
     <!-- Iconos Lucide -->
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen pb-20">
+<body class="bg-slate-900 text-slate-100 min-h-screen pb-20" data-pagina="portal">
 
     <!-- Header / Barra Superior con Logo -->
     <header class="bg-slate-800 border-b border-slate-700 px-4 py-3 sticky top-0 z-50 flex justify-between items-center shadow-md">
         <div class="flex items-center gap-2">
-            <img src="./logo.png" alt="IbotStore Logo" class="h-9 w-auto rounded-lg object-contain bg-slate-900/50 p-0.5 border border-slate-700">
-            <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Portal de Cliente</span>
+            <img src="./logo.png" alt="Logo" class="h-9 w-auto rounded-lg object-contain bg-slate-900/50 p-0.5 border border-slate-700">
+            <span id="tienda-nombre-header" class="text-xs font-bold text-slate-300 uppercase tracking-wider">Tienda</span>
         </div>
         <div id="info-cliente-header" class="text-xs text-emerald-400 font-semibold"></div>
     </header>
@@ -31,7 +31,7 @@
         <div id="vista-login" class="bg-slate-800 border border-slate-700 p-5 rounded-2xl space-y-4 shadow-xl mt-10">
             <div class="text-center space-y-1">
                 <h2 class="text-lg font-bold text-white">Consulta tu Estado de Cuenta</h2>
-                <p class="text-xs text-slate-400">Ingresa tu número de teléfono registrado en IbotStore para ver tus cuotas y pagos.</p>
+                <p class="text-xs text-slate-400">Ingresa tu número de teléfono registrado en esta tienda para ver tus cuotas y pagos.</p>
             </div>
             <div class="space-y-3 pt-2">
                 <div>
@@ -153,17 +153,17 @@
                     <div class="space-y-1.5 text-xs">
                         <div class="flex items-center gap-2">
                             <span class="text-slate-400 w-16">Banco</span>
-                            <span id="pm-banco" class="font-semibold text-white flex-1">0105 Mercantil</span>
+                            <span id="pm-banco" class="font-semibold text-white flex-1">—</span>
                             <button type="button" onclick="copiarDatoPagoMovil('banco')" class="text-[10px] bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded-lg font-semibold transition cursor-pointer">Copiar</button>
                         </div>
                         <div class="flex items-center gap-2">
                             <span class="text-slate-400 w-16">Cédula</span>
-                            <span id="pm-cedula" class="font-semibold text-white flex-1 font-mono">29660089</span>
+                            <span id="pm-cedula" class="font-semibold text-white flex-1 font-mono">—</span>
                             <button type="button" onclick="copiarDatoPagoMovil('cedula')" class="text-[10px] bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded-lg font-semibold transition cursor-pointer">Copiar</button>
                         </div>
                         <div class="flex items-center gap-2">
                             <span class="text-slate-400 w-16">Teléfono</span>
-                            <span id="pm-telefono" class="font-semibold text-white flex-1 font-mono">04243752291</span>
+                            <span id="pm-telefono" class="font-semibold text-white flex-1 font-mono">—</span>
                             <button type="button" onclick="copiarDatoPagoMovil('telefono')" class="text-[10px] bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded-lg font-semibold transition cursor-pointer">Copiar</button>
                         </div>
                     </div>

@@ -1,4 +1,5 @@
 import { supabaseClient } from '../config/supabase.js';
+import { getTiendaId } from '../config/tienda.js';
 import { escaparHtml } from '../utils/seguridad.js';
 
 const CUPO_MAXIMO_GRUPO = 10;
@@ -34,6 +35,7 @@ export async function obtenerConteoVentasActivasPorGrupo() {
     const { data, error } = await supabaseClient
         .from('ventas')
         .select('grupo')
+        .eq('tienda_id', getTiendaId())
         .eq('estado', 'activa');
 
     if (error) throw error;
@@ -55,6 +57,7 @@ export async function cargarGruposEnSelect() {
         supabaseClient
             .from('grupos')
             .select('grupo, activo')
+            .eq('tienda_id', getTiendaId())
             .eq('activo', true)
             .order('grupo'),
         obtenerConteoVentasActivasPorGrupo()
@@ -95,7 +98,7 @@ export async function guardarGrupo(e) {
 
     const { error } = await supabaseClient
         .from('grupos')
-        .insert([{ grupo: nombre, activo: true }]);
+        .insert([{ tienda_id: getTiendaId(), grupo: nombre, activo: true }]);
 
     if (error) {
         alert('Error: ' + error.message);
@@ -123,6 +126,7 @@ export async function iniciarGrupoCuotas(nombreGrupo, inputId, totalCuotas = 10)
 
     try {
         const { error } = await supabaseClient.rpc('generar_cuotas_grupo', {
+            p_tienda_id: getTiendaId(),
             p_grupo_nombre: nombreGrupo,
             p_fecha_inicio: fechaInicio,
             p_total_cuotas: totalCuotas
@@ -146,11 +150,12 @@ export async function cargarCatalogoGruposModal() {
     contenedor.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Cargando...</p>';
 
     const [{ data: grupos, error: errGrupos }, conteoActivas, { data: cuotasGeneradas, error: errCuotas }] = await Promise.all([
-        supabaseClient.from('grupos').select('*').order('grupo'),
+        supabaseClient.from('grupos').select('*').eq('tienda_id', getTiendaId()).order('grupo'),
         obtenerConteoVentasActivasPorGrupo(),
         supabaseClient
             .from('cuotas')
             .select('numero_cuota, ventas!inner(grupo)')
+            .eq('ventas.tienda_id', getTiendaId())
             .gt('numero_cuota', 0)
     ]);
 
@@ -244,6 +249,7 @@ export async function verUsuariosDeGrupo(nombreGrupo) {
             productos ( modelo ),
             cuotas ( id, numero_cuota, monto_esperado, fecha_vencimiento, pagada, fecha_pago, metodo_pago, referencia_pago )
         `)
+        .eq('tienda_id', getTiendaId())
         .eq('grupo', nombreGrupo)
         .order('numero_orden_entrega', { ascending: true });
 
@@ -329,7 +335,7 @@ function renderizarFichaEnModal(cliente, venta, onRevisarCuotas = null) {
     const resumenPlan = v
         ? `<div class="bg-slate-900 border border-slate-700 p-3 rounded-xl space-y-1.5 text-[11px]">
                <span class="font-bold text-slate-300 block border-b border-slate-800 pb-1">Resumen del Plan Adquirido</span>
-               <div class="flex justify-between"><span class="text-slate-400">Equipo:</span><strong class="text-white">${escaparHtml(prod)}</strong></div>
+               <div class="flex justify-between"><span class="text-slate-400">Producto:</span><strong class="text-white">${escaparHtml(prod)}</strong></div>
                <div class="flex justify-between"><span class="text-slate-400">Precio Total:</span><strong class="text-emerald-400">$${escaparHtml(v.precio_acordado ?? 'N/D')}</strong></div>
                <div class="flex justify-between"><span class="text-slate-400">Plan de Pago:</span><strong class="text-white">${escaparHtml(v.cantidad_cuotas ?? 'N/D')} cuotas de $${escaparHtml(v.valor_cuota ?? 'N/D')} (${escaparHtml(v.frecuencia || 'N/D')})</strong></div>
                <div class="flex justify-between"><span class="text-slate-400">Fecha de Inicio:</span><strong class="text-white">${escaparHtml(v.fecha_inicio || 'N/D')}</strong></div>

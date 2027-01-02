@@ -1,4 +1,5 @@
 import { supabaseClient } from '../config/supabase.js';
+import { getTiendaSlug, getConfigPago, getTiendaWhatsapp } from '../config/tienda.js';
 import { escaparHtml, validarTelefonoVE } from '../utils/seguridad.js';
 
 let clienteActual = null;
@@ -20,6 +21,39 @@ function mostrarEstadoCopia(mensaje) {
         estado.classList.add('hidden');
         estado.textContent = '';
     }, 1800);
+}
+
+export function aplicarConfigPagoTienda() {
+    const configPago = getConfigPago() || {};
+    const pagoMovil = configPago.pago_movil || {};
+    const setText = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
+    };
+
+    setText('pm-banco', pagoMovil.banco || 'No configurado');
+    setText('pm-cedula', pagoMovil.cedula || '—');
+    setText('pm-telefono', pagoMovil.telefono || '—');
+
+    const metodoSelect = document.getElementById('pago_metodo');
+    if (metodoSelect) {
+        const habilitados = {
+            'Pago Móvil': Boolean(
+                pagoMovil.banco && pagoMovil.cedula && pagoMovil.telefono
+            ),
+            'Transferencia': Boolean(configPago.transferencia?.habilitado),
+            'Binance': Boolean(configPago.binance?.habilitado)
+        };
+
+        Array.from(metodoSelect.options).forEach((option) => {
+            const habilitado = habilitados[option.value] !== false && Boolean(habilitados[option.value]);
+            option.hidden = !habilitado;
+            option.disabled = !habilitado;
+        });
+
+        const primera = Array.from(metodoSelect.options).find((option) => !option.disabled);
+        if (primera) metodoSelect.value = primera.value;
+    }
 }
 
 async function copiarAlPortapapeles(texto, mensajeExito) {
@@ -137,7 +171,8 @@ export async function buscarClientePorTelefono(telParam = null) {
 
     const { data: payload, error: errPortal } = await supabaseClient
         .rpc('obtener_portal_cliente', {
-            p_telefono: telefonoNormalizado
+            p_telefono: telefonoNormalizado,
+            p_tienda_slug: getTiendaSlug()
         });
 
     if (errPortal) {
@@ -255,6 +290,17 @@ export function renderizarCuotasCliente() {
 export function abrirModalReportarPago() {
     const select = document.getElementById('select_cuota_pagar');
     if (!select) return;
+
+    const metodoSelect = document.getElementById('pago_metodo');
+    const metodosDisponibles = Array.from(metodoSelect?.options || []).filter(option => !option.disabled);
+    if (metodosDisponibles.length === 0) {
+        const whatsapp = getTiendaWhatsapp();
+        alert(
+            'Esta tienda todavía no tiene métodos de pago configurados.' +
+            (whatsapp ? ` Puedes solicitar los datos de pago por WhatsApp al ${whatsapp}.` : '')
+        );
+        return;
+    }
     select.innerHTML = '';
 
     const listaPendientes = cuotasCliente.filter(
@@ -281,8 +327,10 @@ export function abrirModalReportarPago() {
     const montoBsInput = document.getElementById('pago_monto_bs');
     if (montoBsInput) montoBsInput.value = '';
 
-    const metodoSelect = document.getElementById('pago_metodo');
-    if (metodoSelect) metodoSelect.value = 'Binance';
+    if (metodoSelect) {
+        const binance = Array.from(metodoSelect.options).find(o => o.value === 'Binance' && !o.disabled);
+        metodoSelect.value = binance ? 'Binance' : metodosDisponibles[0].value;
+    }
 
     cambiarMetodoPagoUI();
     document.getElementById('modal-reportar')?.classList.remove('hidden');
@@ -330,7 +378,7 @@ export function cambiarMetodoPagoUI() {
         btnSubmit.innerHTML = `<i data-lucide="zap" class="w-4 h-4"></i> Verificar Pago en Binance`;
     } else {
         campoBanco?.classList.remove('hidden');
-        datosPagoMovil?.classList.toggle('hidden', metodo !== 'Pago Móvil');
+        datosPagoMovil?.classList.toggle('hidden', metodo !== 'Pago Móvil' || !getConfigPago()?.pago_movil);
         campoMontoBs?.classList.remove('hidden');
         if (inputMontoBs) {
             inputMontoBs.disabled = false;
@@ -421,6 +469,7 @@ export async function enviarReportePago(e) {
 
             const { data: rpcData, error } = await supabaseClient.rpc('reportar_pago_manual_cuota', {
                 p_cuota_id: cuotaId,
+                p_tienda_slug: getTiendaSlug(),
                 p_telefono: telefonoActual,
                 p_metodo: metodo,
                 p_banco: banco,

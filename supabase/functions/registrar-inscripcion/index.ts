@@ -15,9 +15,20 @@ const ALLOWED_ORIGINS = new Set([
 
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
+function esOrigenPermitido(origin: string): boolean {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    return parsed.protocol === "https:" && parsed.hostname.endsWith(".san.co.ve");
+  } catch {
+    return false;
+  }
+}
+
 function buildCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") || "";
-  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : "https://ibotstore.san.co.ve";
+  const allowOrigin = esOrigenPermitido(origin) ? origin : "https://ibotstore.san.co.ve";
   return {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -26,15 +37,15 @@ function buildCorsHeaders(req: Request): Record<string, string> {
   };
 }
 
-function buildSiteBase(req: Request): string {
+function buildSiteBase(req: Request, dominio = "ibotstore.san.co.ve"): string {
   const origin = req.headers.get("origin") || "";
   if (origin === "https://albundyga.github.io") {
     return "https://albundyga.github.io/IbotStore";
   }
-  if (ALLOWED_ORIGINS.has(origin)) {
+  if (origin.startsWith("http://localhost") || origin.startsWith("http://127.0.0.1")) {
     return origin;
   }
-  return "https://ibotstore.san.co.ve";
+  return dominio ? `https://${dominio}` : "https://ibotstore.san.co.ve";
 }
 
 function jsonResponse(req: Request, payload: unknown, status = 200): Response {
@@ -133,6 +144,7 @@ function first<T>(value: T | T[] | null | undefined): T | null {
 
 async function registrarLog(
   supabaseAdmin: ReturnType<typeof createClient>,
+  tiendaId: string,
   destino: string,
   texto: string,
   tipo: string,
@@ -141,6 +153,7 @@ async function registrarLog(
 ) {
   try {
     await supabaseAdmin.from("whatsapp_logs").insert([{
+      tienda_id: tiendaId,
       cliente_telefono: destino,
       mensaje: texto,
       tipo,
@@ -154,6 +167,7 @@ async function registrarLog(
 
 async function enviarTextoEvolution(params: {
   supabaseAdmin: ReturnType<typeof createClient>;
+  tiendaId: string;
   url: string;
   key: string;
   instance: string;
@@ -161,7 +175,7 @@ async function enviarTextoEvolution(params: {
   texto: string;
   tipo: string;
 }): Promise<boolean> {
-  const { supabaseAdmin, url, key, instance, destino, texto, tipo } = params;
+  const { supabaseAdmin, tiendaId, url, key, instance, destino, texto, tipo } = params;
   let ultimoError = "Error desconocido";
 
   for (let intento = 1; intento <= 2; intento++) {
@@ -189,7 +203,7 @@ async function enviarTextoEvolution(params: {
         }
 
         if (res.ok && !respuesta?.error) {
-          await registrarLog(supabaseAdmin, destino, texto, tipo, "enviado", respuesta);
+          await registrarLog(supabaseAdmin, tiendaId, destino, texto, tipo, "enviado", respuesta);
           return true;
         }
 
@@ -204,7 +218,7 @@ async function enviarTextoEvolution(params: {
     if (intento < 2) await new Promise((resolve) => setTimeout(resolve, 1000));
   }
 
-  await registrarLog(supabaseAdmin, destino, texto, tipo, "error", { error: ultimoError });
+  await registrarLog(supabaseAdmin, tiendaId, destino, texto, tipo, "error", { error: ultimoError });
   return false;
 }
 
@@ -224,7 +238,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const origin = req.headers.get("origin") || "";
-  if (origin && !ALLOWED_ORIGINS.has(origin)) {
+  if (origin && !esOrigenPermitido(origin)) {
     return jsonResponse(req, {
       ok: false,
       code: "ORIGIN_NOT_ALLOWED",
@@ -248,10 +262,8 @@ Deno.serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const evolutionUrl = (Deno.env.get("EVOLUTION_API_URL") || Deno.env.get("EVOLUTION_URL") || "").replace(/\/+$/, "");
     const evolutionKey = Deno.env.get("EVOLUTION_API_KEY") || "";
-    const evolutionInstance = Deno.env.get("EVOLUTION_INSTANCE") || "ibotstore";
-    const adminPhone = normalizarTelefonoVE(Deno.env.get("ADMIN_WHATSAPP") || "");
 
-    if (!supabaseUrl || !serviceRoleKey || !evolutionUrl || !evolutionKey || !adminPhone) {
+    if (!supabaseUrl || !serviceRoleKey) {
       console.error("registrar-inscripcion: configuración de entorno incompleta");
       return jsonResponse(req, {
         ok: false,
@@ -276,6 +288,15 @@ Deno.serve(async (req: Request) => {
         ok: false,
         code: "INVALID_BODY",
         message: "Solicitud inválida.",
+      }, 400);
+    }
+
+    const tiendaSlug = String(body.tienda_slug ?? "ibotstore").trim().toLowerCase() || "ibotstore";
+    if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(tiendaSlug)) {
+      return jsonResponse(req, {
+        ok: false,
+        code: "INVALID_STORE",
+        message: "La tienda indicada no es válida.",
       }, 400);
     }
 
@@ -322,10 +343,47 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
+    const { data: tienda, error: tiendaError } = await supabaseAdmin
+      .from("tiendas")
+      .select("id, slug, nombre, dominio, activa")
+      .eq("slug", tiendaSlug)
+      .eq("activa", true)
+      .maybeSingle();
+
+    if (tiendaError) {
+      console.error("registrar-inscripcion: error consultando tienda:", tiendaError.message);
+      return jsonResponse(req, {
+        ok: false,
+        code: "STORE_QUERY_ERROR",
+        message: "No se pudo validar la tienda seleccionada.",
+      }, 500);
+    }
+
+    if (!tienda) {
+      return jsonResponse(req, {
+        ok: false,
+        code: "STORE_NOT_FOUND",
+        message: "La tienda indicada no existe o no está activa.",
+      }, 404);
+    }
+
+    const { data: tiendaConfig } = await supabaseAdmin
+      .from("tienda_config")
+      .select("nombre, whatsapp, categoria")
+      .eq("tienda_id", tienda.id)
+      .maybeSingle();
+
+    const { data: whatsappConfig } = await supabaseAdmin
+      .from("whatsapp_config")
+      .select("instance_name, is_connected")
+      .eq("tienda_id", tienda.id)
+      .maybeSingle();
+
     const { data: producto, error: productoError } = await supabaseAdmin
       .from("productos")
       .select("id, modelo, precio_referencia, activo")
       .eq("id", productoId)
+      .eq("tienda_id", tienda.id)
       .maybeSingle();
 
     if (productoError) {
@@ -356,6 +414,7 @@ Deno.serve(async (req: Request) => {
 
     const fechaInicio = fechaHoyVenezuela();
     const { data: rpcRes, error: rpcError } = await supabaseAdmin.rpc("registrar_solicitud_inscripcion", {
+      p_tienda_id: tienda.id,
       p_nombre_completo: nombre,
       p_cedula: cedulaLimpia,
       p_telefono_whatsapp: telefono,
@@ -403,6 +462,7 @@ Deno.serve(async (req: Request) => {
           productos ( modelo )
         `)
         .eq("id", rpcRes.venta_id)
+        .eq("tienda_id", tienda.id)
         .maybeSingle();
 
       if (error) console.warn("registrar-inscripcion: no se pudo leer la venta creada:", error.message);
@@ -415,7 +475,7 @@ Deno.serve(async (req: Request) => {
     const productoInfo = first<any>(ventaInfo?.productos) || {};
     const telefonoCliente = normalizarTelefonoVE(clienteInfo.telefono_whatsapp || telefono) || telefono;
     const nombreCliente = String(clienteInfo.nombre_completo || nombre).trim();
-    const modelo = String(productoInfo.modelo || producto.modelo || "Equipo").trim();
+    const modelo = String(productoInfo.modelo || producto.modelo || "Producto").trim();
     const cedulaFinal = String(clienteInfo.cedula || cedulaLimpia);
     const direccionFinal = String(clienteInfo.direccion || direccion);
     const emailFinal = clienteInfo.email || email.value || "";
@@ -424,16 +484,18 @@ Deno.serve(async (req: Request) => {
     const monto = Number(ventaInfo?.precio_acordado ?? precio);
     const cuota = Number(ventaInfo?.valor_cuota ?? (monto / 10));
 
-    const enlacePortal = `${buildSiteBase(req)}/cliente.html?tel=${encodeURIComponent(telefonoCliente)}`;
+    const nombreTienda = String(tiendaConfig?.nombre || tienda.nombre || "Tienda").trim();
+    const baseSitio = buildSiteBase(req, tienda.dominio || "ibotstore.san.co.ve");
+    const enlacePortal = `${baseSitio}/cliente.html?tel=${encodeURIComponent(telefonoCliente)}&tienda=${encodeURIComponent(tienda.slug)}`;
 
     const mensajePreinscrito = `¡Hola, ${nombreCliente}! 👋\n\n` +
-      `Recibimos tu solicitud de inscripción en *IbotStore* para el equipo *${modelo}*.\n\n` +
+      `Recibimos tu solicitud de inscripción en *${nombreTienda}* para el producto *${modelo}*.\n\n` +
       `Tu solicitud quedó registrada y está *en revisión*. Puedes consultar tu solicitud y tu cuota de inscripción en tu portal:\n${enlacePortal}\n\n` +
       `Te avisaremos por aquí cuando sea aprobada y se te asigne un grupo.\n\n` +
       `¡Gracias por confiar en nosotros!`;
 
     const mensajeAdmin = `*¡NUEVA INSCRIPCIÓN DESDE EL CATÁLOGO!*\n\n` +
-      `📱 *Equipo:* ${modelo}\n` +
+      `📱 *Producto:* ${modelo}\n` +
       `💰 *Precio Ref:* $${monto.toFixed(2)} (Cuota est.: $${cuota.toFixed(2)})\n` +
       `🧾 *Solicitud:* #${orden}\n` +
       `👤 *Cliente:* ${nombreCliente}\n` +
@@ -444,30 +506,41 @@ Deno.serve(async (req: Request) => {
       `🖼️ *Cédula Adjunta:* ${fotoFinal}\n\n` +
       `_La solicitud ha sido registrada con estado pendiente de aprobación._`;
 
-    const [notificadoPreinscrito, notificadoAdmin] = await Promise.all([
-      enviarTextoEvolution({
+    let notificadoPreinscrito = false;
+    let notificadoAdmin = false;
+    const evolutionInstance = String(whatsappConfig?.instance_name || "");
+    const adminPhone = normalizarTelefonoVE(tiendaConfig?.whatsapp || Deno.env.get("ADMIN_WHATSAPP") || "");
+    const puedeNotificar = Boolean(evolutionInstance && evolutionUrl && evolutionKey);
+
+    if (puedeNotificar) {
+      notificadoPreinscrito = await enviarTextoEvolution({
         supabaseAdmin,
+        tiendaId: tienda.id,
         url: evolutionUrl,
         key: evolutionKey,
         instance: evolutionInstance,
         destino: telefonoCliente,
         texto: mensajePreinscrito,
         tipo: "confirmacion_solicitud_inscripcion",
-      }),
-      enviarTextoEvolution({
-        supabaseAdmin,
-        url: evolutionUrl,
-        key: evolutionKey,
-        instance: evolutionInstance,
-        destino: adminPhone,
-        texto: mensajeAdmin,
-        tipo: "nueva_inscripcion_catalogo",
-      }),
-    ]);
+      });
+
+      if (adminPhone) {
+        notificadoAdmin = await enviarTextoEvolution({
+          supabaseAdmin,
+          tiendaId: tienda.id,
+          url: evolutionUrl,
+          key: evolutionKey,
+          instance: evolutionInstance,
+          destino: adminPhone,
+          texto: mensajeAdmin,
+          tipo: "nueva_inscripcion_catalogo",
+        });
+      }
+    }
 
     return jsonResponse(req, {
       ok: true,
-      message: `¡Solicitud enviada con éxito, ${nombreCliente}!\nTu inscripción para el equipo ${modelo} ha sido registrada correctamente.`,
+      message: `¡Solicitud enviada con éxito, ${nombreCliente}!\nTu inscripción para ${modelo} ha sido registrada correctamente.`,
       cliente_id: rpcRes.cliente_id,
       venta_id: rpcRes.venta_id,
       numero_orden_entrega: rpcRes.numero_orden_entrega,

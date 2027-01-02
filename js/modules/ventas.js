@@ -1,4 +1,10 @@
 import { supabaseClient } from '../config/supabase.js';
+import {
+    getTiendaId,
+    getTiendaNombre,
+    getTiendaNombreArchivo,
+    construirUrlPortal
+} from '../config/tienda.js';
 import { obtenerCatalogoProductos } from './productos.js';
 import { generarContratoPDF } from '../services/pdfContrato.js';
 import { enviarMensajeWhatsAppAPI, enviarDocumentoWhatsAppAPI } from '../services/whatsapp.js';
@@ -90,7 +96,7 @@ export async function guardarVenta(e) {
 
     try {
         const prodObj = obtenerCatalogoProductos().find(p => p.id == productoId);
-        const nombreModelo = prodObj ? prodObj.modelo : 'Equipo de Telefonía';
+        const nombreModelo = prodObj ? prodObj.modelo : 'Producto';
 
         let fotoUrl = '';
         if (inputFile.files && inputFile.files[0]) {
@@ -115,6 +121,7 @@ export async function guardarVenta(e) {
         const { data: clienteData, error: errCliente } = await supabaseClient
             .from('clientes')
             .insert([{
+                tienda_id: getTiendaId(),
                 nombre_completo: nombre,
                 cedula: cedula,
                 telefono_whatsapp: telefono,
@@ -131,6 +138,7 @@ export async function guardarVenta(e) {
         const { data: ventaData, error: errVenta } = await supabaseClient
             .from('ventas')
             .insert([{
+                tienda_id: getTiendaId(),
                 grupo: grupoSeleccionado,
                 numero_orden_entrega: n_orden,
                 cliente_id: clienteData.id,
@@ -177,7 +185,8 @@ export async function guardarVenta(e) {
                     await supabaseClient
                         .from('ventas')
                         .update({ contrato_pdf: urlPdfData.publicUrl })
-                        .eq('id', ventaData.id);
+                        .eq('id', ventaData.id)
+                        .eq('tienda_id', getTiendaId());
                 }
             } else {
                 console.warn('No se pudo archivar el PDF en Supabase Storage:', errUploadPdf.message);
@@ -187,7 +196,7 @@ export async function guardarVenta(e) {
         }
 
         // 5. Mensaje de Bienvenida exacto
-        const mensajeBienvenida = `¡Bienvenido(a) a IbotStore, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\nhttps://ibotstore.san.co.ve/cliente.html?tel=${telefono}\n\n¡Gracias por confiar en nosotros!`;
+        const mensajeBienvenida = `¡Bienvenido(a) a ${getTiendaNombre()}, *${nombre}*!\n\nNos complace confirmar tu registro en el *${grupoSeleccionado}* (Orden #${n_orden}) para la adquisición de tu *${nombreModelo}*.\n\nTu plan consta de *${cantCuotas} cuotas* de *$${valorCuota}* (${frecuencia}). Tu portal personal de cliente es:\n${construirUrlPortal(telefono)}\n\n¡Gracias por confiar en nosotros!`;
 
         // 6. Enviar Mensaje de Bienvenida por WhatsApp (en modo silencioso)
         await enviarMensajeWhatsAppAPI(telefono, mensajeBienvenida, 'bienvenida_venta', true);
@@ -196,7 +205,7 @@ export async function guardarVenta(e) {
         const pdfEnviado = await enviarDocumentoWhatsAppAPI(
             telefono,
             pdfBase64Limpio,
-            `Contrato_IbotStore_${nombre.replace(/\s+/g, '_')}.pdf`,
+            `Contrato_${getTiendaNombreArchivo()}_${nombre.replace(/\s+/g, '_')}.pdf`,
             `📄 Contrato Oficial de Compra Programada - ${nombre}`
         );
 
