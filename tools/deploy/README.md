@@ -80,3 +80,27 @@ node tools\deploy\purge-cloudflare-cache.cjs
 `--dry-run` no hace peticiones: muestra las URLs y si el token está configurado. La segunda orden purga las cuatro URLs y muestra el resultado de Cloudflare sin imprimir el token.
 
 Esto automatiza la purga de caché. La subida de archivos a Dashnex sigue siendo por su interfaz web (ZIP en Source Hosting) o por control del navegador; Dashnex no documenta una API/FTP para ese hosting.
+
+## Panel de plataforma en `san.co.ve`
+
+El panel de creacion/venta de tiendas vive en `platform/` y se publica como un sitio
+independiente en el dominio raiz `san.co.ve`. No se mezcla con el paquete de las
+tiendas (`deploy\dashnex`).
+
+Para generar su paquete versionado:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\deploy\build-plataforma.ps1
+```
+
+El script exige un arbol limpio y genera en `deploy\plataforma\<version>\`:
+
+- `san-co-ve-panel-<version>.zip`: `index.html` + carpeta versionada `plataforma-<version>/`.
+- `upload\`: los archivos desempaquetados.
+- `README-DEPLOY.md`: pasos de publicacion y alcance.
+- `manifest.txt`: hashes SHA-256.
+
+Ese ZIP se sube al sitio de Dashnex que servira `san.co.ve`, no al de
+`ibotstore.san.co.ve`. El backend del panel es el parche SQL
+`20270102_multitienda_12_plataforma_ventas.sql` y la Edge Function
+`plataforma-tiendas`, ambos ya aplicados/desplegados en Supabase.

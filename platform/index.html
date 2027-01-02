@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel de Tiendas · san.co.ve</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <div id="login-view" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-6 space-y-5 shadow-2xl">
+      <div class="text-center space-y-1">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-800 text-emerald-400">
+          <i data-lucide="store" class="w-6 h-6"></i>
+        </div>
+        <h1 class="text-xl font-bold text-white pt-2">san.co.ve</h1>
+        <p class="text-xs text-slate-400">Panel de control de tiendas</p>
+      </div>
+      <form id="form-login" class="space-y-3">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Correo del superadmin</label>
+          <input id="login-email" type="email" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" placeholder="aarias74@gmail.com">
+        </div>
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Contraseña</label>
+          <input id="login-password" type="password" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+        </div>
+        <p id="login-error" class="hidden text-xs text-rose-300 bg-rose-950/50 border border-rose-800 rounded-lg p-2.5"></p>
+        <button id="btn-login" type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm transition">Entrar al panel</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-view" class="hidden min-h-screen">
+    <header class="sticky top-0 z-40 bg-slate-900/95 border-b border-slate-700 px-4 py-3 flex items-center justify-between gap-3 backdrop-blur">
+      <div class="flex items-center gap-2">
+        <div class="w-9 h-9 rounded-xl bg-emerald-950 border border-emerald-800 flex items-center justify-center text-emerald-400">
+          <i data-lucide="store" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="text-sm font-bold text-white">san.co.ve · Panel de Tiendas</div>
+          <div id="usuario-actual" class="text-[10px] text-slate-400"></div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-refrescar" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Actualizar</button>
+        <button id="btn-logout" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Salir</button>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto p-4 md:p-6 space-y-6">
+      <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Tiendas</div>
+          <div id="stat-tiendas" class="text-2xl font-bold text-white mt-1">0</div>
+        </div>
+        <div class="bg-slate-900 border border-emerald-800/60 rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-emerald-400 font-bold">Activas</div>
+          <div id="stat-activas" class="text-2xl font-bold text-emerald-400 mt-1">0</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Inactivas</div>
+          <div id="stat-inactivas" class="text-2xl font-bold text-slate-300 mt-1">0</div>
+        </div>
+        <div class="bg-slate-900 border border-amber-800/60 rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-amber-400 font-bold">Ventas pendientes</div>
+          <div id="stat-pendientes" class="text-2xl font-bold text-amber-400 mt-1">0</div>
+        </div>
+      </section>
+
+      <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-white">Tiendas</h2>
+          <p class="text-xs text-slate-400">Crea tiendas, registra ventas y controla su activación.</p>
+        </div>
+        <button id="btn-nueva-tienda" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition">
+          <i data-lucide="plus" class="w-4 h-4"></i> Nueva tienda
+        </button>
+      </section>
+
+      <section id="lista-tiendas" class="grid md:grid-cols-2 gap-3"></section>
+
+      <section class="space-y-3">
+        <div>
+          <h2 class="text-lg font-bold text-white">Ventas y activaciones</h2>
+          <p class="text-xs text-slate-400">Cada venta pendiente se activa al registrar el pago.</p>
+        </div>
+        <div id="lista-ventas" class="space-y-2"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modal-tienda" class="hidden fixed inset-0 z-50 bg-black/70 p-4 overflow-y-auto">
+    <div class="max-w-2xl mx-auto bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-4 my-8 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+        <h3 class="font-bold text-base text-white">Crear tienda</h3>
+        <button id="btn-cerrar-modal" type="button" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-tienda" class="space-y-4">
+        <div class="grid md:grid-cols-2 gap-3">
+          <div class="md:col-span-2">
+            <label class="block text-xs text-slate-300 mb-1">Nombre de la tienda *</label>
+            <input id="tienda-nombre" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" placeholder="Ej. Norte Andino Calzado">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Slug / subdominio *</label>
+            <input id="tienda-slug" required maxlength="63" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" placeholder="norte-andino-calzado">
+            <p class="text-[10px] text-slate-500 mt-1">Solo minúsculas, números y guiones.</p>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Dominio</label>
+            <input id="tienda-dominio" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+            <p class="text-[10px] text-slate-500 mt-1">Se completa solo como slug.san.co.ve.</p>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Categoría</label>
+            <input id="tienda-categoria" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" placeholder="Ej. Calzado">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">WhatsApp de la tienda</label>
+            <input id="tienda-whatsapp" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" placeholder="58414...">
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs text-slate-300 mb-1">Descripción pública</label>
+            <textarea id="tienda-descripcion" rows="2" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"></textarea>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs text-slate-300 mb-1">URL del logo</label>
+            <input id="tienda-logo" type="url" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" placeholder="https://...">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Color primario</label>
+            <input id="tienda-color-primario" type="color" value="#059669" class="w-full h-10 bg-slate-950 border border-slate-700 rounded-xl px-1">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Color secundario</label>
+            <input id="tienda-color-secundario" type="color" value="#0f172a" class="w-full h-10 bg-slate-950 border border-slate-700 rounded-xl px-1">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Correo administrador *</label>
+            <input id="tienda-admin-email" type="email" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Contraseña administrador *</label>
+            <input id="tienda-admin-password" type="password" required minlength="8" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" placeholder="Mínimo 8 caracteres">
+          </div>
+        </div>
+        <div class="border-t border-slate-700 pt-4">
+          <div class="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-3">Venta inicial</div>
+          <div class="grid md:grid-cols-3 gap-3">
+            <div class="md:col-span-3">
+              <label class="block text-xs text-slate-300 mb-1">Concepto</label>
+              <input id="venta-concepto" value="Venta de tienda" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Monto (USD)</label>
+              <input id="venta-monto" type="number" min="0" step="0.01" value="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Duración (días)</label>
+              <input id="venta-duracion" type="number" min="1" step="1" value="30" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+            </div>
+          </div>
+        </div>
+        <p id="error-form-tienda" class="hidden text-xs text-rose-300 bg-rose-950/50 border border-rose-800 rounded-lg p-2.5"></p>
+        <div class="flex gap-2 justify-end pt-2">
+          <button id="btn-cancelar-tienda" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-4 py-2.5 rounded-xl text-xs font-semibold">Cancelar</button>
+          <button id="btn-guardar-tienda" type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-xs font-bold">Crear tienda</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
