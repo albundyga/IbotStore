@@ -1,0 +1,12 @@
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+supabase/.env
+supabase/.env.*
+supabase/functions/.env
+supabase/functions/.env.*
+
+# Estado local y logs
+debug.log
+*.log
