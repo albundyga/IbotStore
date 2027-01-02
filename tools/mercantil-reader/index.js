@@ -1,11 +1,11 @@
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { extraerMovimientosDeContexto } from './extractor.js';
 
-const DIR_IBOTSTORE = path.join(os.homedir(), '.ibotstore');
+const DIR_PRIVADO =
+    process.env.IBOTSTORE_PRIVATE_DIR || 'G:\\Proyectos San\\.gitignore_Ibotstore';
 
 function hora() {
     return new Date().toLocaleTimeString('es-VE', { hour12: false });
@@ -114,7 +114,7 @@ function resumir(movimientos) {
 
 async function main() {
     const archivoEnv =
-        process.env.MERCANTIL_ENV_FILE || path.join(DIR_IBOTSTORE, 'mercantil-reader.env');
+        process.env.MERCANTIL_ENV_FILE || path.join(DIR_PRIVADO, 'mercantil-reader.env');
     cargarEnv(archivoEnv);
 
     const supabaseUrl = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -123,7 +123,7 @@ async function main() {
     const segundosPoll = Math.max(15, Number(process.env.MERCANTIL_POLL_SECONDS || 60) || 60);
     const chromePath = process.env.MERCANTIL_CHROME_PATH || detectarChrome();
     const dirPerfil =
-        process.env.MERCANTIL_PROFILE_DIR || path.join(DIR_IBOTSTORE, 'mercantil-profile');
+        process.env.MERCANTIL_PROFILE_DIR || path.join(DIR_PRIVADO, 'mercantil-profile');
 
     if (!supabaseUrl) throw new Error('Falta SUPABASE_URL en el archivo de configuración.');
     if (!token) throw new Error('Falta MERCANTIL_READER_TOKEN en el archivo de configuración.');

@@ -95,10 +95,10 @@ Run `supabase --help` to see what the CLI can do, or read the [local development
   ```
 
 - **Lector local (`tools/mercantil-reader/`):**
-  - Servicio Node con `playwright-core` que usa el Google Chrome instalado y un perfil persistente en `%USERPROFILE%\.ibotstore\mercantil-profile`.
+  - Servicio Node con `playwright-core` que usa el Google Chrome instalado y un perfil persistente en `G:\Proyectos San\.gitignore_Ibotstore\mercantil-profile`.
   - El administrador inicia sesión **manualmente** en Mercantil en Línea, navega a **Consultas → Detalle de cuenta** y pulsa Enter en la consola. El lector nunca guarda usuario, clave ni OTP, no automatiza el login y no entra a Transferencias ni Pagos.
   - Cada 60 segundos (configurable) lee la tabla visible y envía los movimientos a la Edge Function. Si la sesión expira, hay que iniciar sesión manualmente otra vez.
-  - Configuración local en `%USERPROFILE%\.ibotstore\mercantil-reader.env` (fuera del repositorio), con `SUPABASE_URL`, `MERCANTIL_READER_TOKEN`, `MERCANTIL_LOGIN_URL` y `MERCANTIL_POLL_SECONDS`. El token no se imprime ni se sube a Git.
+  - Configuración local en `G:\Proyectos San\.gitignore_Ibotstore\mercantil-reader.env` (fuera del repositorio), con `SUPABASE_URL`, `MERCANTIL_READER_TOKEN`, `MERCANTIL_LOGIN_URL` y `MERCANTIL_POLL_SECONDS`. El token no se imprime ni se sube a Git.
   - Uso: `cd tools\mercantil-reader`, `npm install` y `npm start`. Prueba del extractor con HTML sintético: `npm test`.
   - Limitaciones: lee solo la tabla visible, no pagina ni descarga el estado de cuenta. El estado de cuenta que descarga el banco es del mes vencido y sirve para auditoría posterior, no para verificación en tiempo real. Es automatización del portal web, no una API oficial; puede romperse si cambia la interfaz y debe revisarse contra los términos de Mercantil en Línea.
   - Si un movimiento queda con signo desconocido, la cuota permanece en revisión para aprobación manual. El lector no envía WhatsApp por su cuenta: lo hace la Edge Function al conciliar. El resumen del lector muestra cuántos mensajes se enviaron o fallaron.

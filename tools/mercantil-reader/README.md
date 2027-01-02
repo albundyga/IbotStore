@@ -15,7 +15,7 @@ La cuota pasa a `pagada = true` y `estado_verificacion = 'aprobado_mercantil'`. 
 
 ## Cómo funciona
 
-- Abre Google Chrome con un **perfil persistente local** (`%USERPROFILE%\.ibotstore\mercantil-profile`).
+- Abre Google Chrome con un **perfil persistente local** (`G:\Proyectos San\.gitignore_Ibotstore\mercantil-profile`).
 - El administrador inicia sesión **manualmente** en Mercantil en Línea. El lector nunca escribe usuario, clave ni OTP.
 - El administrador navega manualmente a **Consultas → Detalle de cuenta** y pulsa Enter en la consola.
 - Cada `MERCANTIL_POLL_SECONDS` segundos (60 por defecto) lee las tablas visibles con encabezados Fecha / Referencia / Descripción / Monto.
@@ -35,7 +35,7 @@ La cuota pasa a `pagada = true` y `estado_verificacion = 'aprobado_mercantil'`. 
 El archivo de configuración **no vive en el repositorio**. Por defecto se lee:
 
 ```text
-%USERPROFILE%\.ibotstore\mercantil-reader.env
+G:\Proyectos San\.gitignore_Ibotstore\mercantil-reader.env
 ```
 
 Contenido (los valores son secretos, no los compartas ni los subas a Git):

@@ -59,7 +59,7 @@ No purga todo el dominio: solo esas URLs, para no afectar otros subdominios de `
    - **Zone → Cache Purge → Purge** (obligatorio).
    - **Zone → Zone → Read** (para que el script busque el Zone ID automáticamente; opcional si se agrega `CLOUDFLARE_ZONE_ID`).
 4. **Zone Resources:** Include → Specific zone → `san.co.ve`.
-5. Crear el token y guardarlo en `%USERPROFILE%\.ibotstore\cloudflare.env`. No pegarlo en el chat ni en el repositorio.
+5. Crear el token y guardarlo en `G:\Proyectos San\.gitignore_Ibotstore\cloudflare.env`. No pegarlo en el chat ni en el repositorio.
 
 El archivo local tiene esta forma:
 

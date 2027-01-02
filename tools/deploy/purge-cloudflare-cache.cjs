@@ -1,8 +1,9 @@
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 
-const DEFAULT_ENV_FILE = path.join(os.homedir(), '.ibotstore', 'cloudflare.env');
+const DEFAULT_PRIVATE_DIR =
+  process.env.IBOTSTORE_PRIVATE_DIR || 'G:\\Proyectos San\\.gitignore_Ibotstore';
+const DEFAULT_ENV_FILE = path.join(DEFAULT_PRIVATE_DIR, 'cloudflare.env');
 const DEFAULT_SITE_URL = 'https://ibotstore.san.co.ve';
 const DEFAULT_ZONE_NAME = 'san.co.ve';
 const DEFAULT_PATHS = ['/', '/index.html', '/catalogo.html', '/cliente.html'];
