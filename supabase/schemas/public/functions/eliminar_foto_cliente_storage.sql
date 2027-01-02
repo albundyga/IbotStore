@@ -13,10 +13,8 @@ begin
 end;
 $function$;
 
-GRANT EXECUTE ON FUNCTION "public"."eliminar_foto_cliente_storage"() TO PUBLIC;
+REVOKE ALL ON FUNCTION "public"."eliminar_foto_cliente_storage"() FROM PUBLIC, "anon", "authenticated", "service_role";
 
 REVOKE ALL ON FUNCTION "public"."eliminar_foto_cliente_storage"() FROM "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."eliminar_foto_cliente_storage"() TO "postgres";
-
-REVOKE ALL ON FUNCTION "public"."eliminar_foto_cliente_storage"() FROM "anon", "authenticated", "service_role";

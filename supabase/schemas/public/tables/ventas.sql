@@ -40,6 +40,12 @@ CREATE TRIGGER trg_generar_cuotas
   FOR EACH ROW
   EXECUTE FUNCTION public.fn_generar_cuotas_venta();
 
+CREATE POLICY "ventas_admin_all" ON "public"."ventas"
+  FOR ALL
+  TO "authenticated"
+  USING (((auth.jwt() ->> 'email'::text) = 'aarias74@gmail.com'::text))
+  WITH CHECK (((auth.jwt() ->> 'email'::text) = 'aarias74@gmail.com'::text));
+
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."ventas" TO "authenticated";
 
 REVOKE ALL ON TABLE "public"."ventas" FROM "postgres";

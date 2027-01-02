@@ -26,11 +26,6 @@ CREATE POLICY "Admin authenticated full access clientes" ON "public"."clientes"
   USING (((auth.jwt() ->> 'email'::text) = 'aarias74@gmail.com'::text))
   WITH CHECK (((auth.jwt() ->> 'email'::text) = 'aarias74@gmail.com'::text));
 
-CREATE POLICY "clientes_anon_insert_only" ON "public"."clientes"
-  FOR INSERT
-  TO "anon"
-  WITH CHECK (true);
-
 CREATE POLICY "clientes_service_role_all" ON "public"."clientes"
   FOR ALL
   TO "service_role"
@@ -38,10 +33,6 @@ CREATE POLICY "clientes_service_role_all" ON "public"."clientes"
   WITH CHECK (true);
 
 COMMENT ON COLUMN "public"."clientes"."direccion" IS 'Direccion de habitación del firmante';
-
-REVOKE ALL ON TABLE "public"."clientes" FROM "anon";
-
-GRANT INSERT ON TABLE "public"."clientes" TO "anon";
 
 REVOKE ALL ON TABLE "public"."clientes" FROM "authenticated";
 
@@ -52,3 +43,5 @@ REVOKE ALL ON TABLE "public"."clientes" FROM "postgres";
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."clientes" TO "postgres";
 
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."clientes" TO "service_role";
+
+REVOKE ALL ON TABLE "public"."clientes" FROM "anon";

@@ -16,10 +16,8 @@ BEGIN
 END;
 $function$;
 
-GRANT EXECUTE ON FUNCTION "public"."limpiar_clientes_no_admitidos"() TO PUBLIC;
+REVOKE ALL ON FUNCTION "public"."limpiar_clientes_no_admitidos"() FROM PUBLIC, "anon", "authenticated", "service_role";
 
 REVOKE ALL ON FUNCTION "public"."limpiar_clientes_no_admitidos"() FROM "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."limpiar_clientes_no_admitidos"() TO "postgres";
-
-REVOKE ALL ON FUNCTION "public"."limpiar_clientes_no_admitidos"() FROM "anon", "authenticated", "service_role";

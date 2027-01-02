@@ -26,10 +26,8 @@ begin
 end;
 $function$;
 
-GRANT EXECUTE ON FUNCTION "public"."normalizar_telefono_cliente"() TO PUBLIC;
+REVOKE ALL ON FUNCTION "public"."normalizar_telefono_cliente"() FROM PUBLIC, "anon", "authenticated", "service_role";
 
 REVOKE ALL ON FUNCTION "public"."normalizar_telefono_cliente"() FROM "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."normalizar_telefono_cliente"() TO "postgres";
-
-REVOKE ALL ON FUNCTION "public"."normalizar_telefono_cliente"() FROM "anon", "authenticated", "service_role";

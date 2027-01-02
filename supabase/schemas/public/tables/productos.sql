@@ -16,6 +16,12 @@ CREATE TABLE "public"."productos" (
 ALTER TABLE "public"."productos"
   ENABLE ROW LEVEL SECURITY;
 
+CREATE POLICY "productos_admin_all" ON "public"."productos"
+  FOR ALL
+  TO "authenticated"
+  USING (((auth.jwt() ->> 'email'::text) = 'aarias74@gmail.com'::text))
+  WITH CHECK (((auth.jwt() ->> 'email'::text) = 'aarias74@gmail.com'::text));
+
 CREATE POLICY "productos_public_select" ON "public"."productos"
   FOR SELECT
   TO "anon", "authenticated"

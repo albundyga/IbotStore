@@ -12,15 +12,10 @@ CREATE TABLE "public"."whatsapp_logs" (
 ALTER TABLE "public"."whatsapp_logs"
   ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Permitir lectura/escritura logs" ON "public"."whatsapp_logs"
-  FOR ALL
-  TO PUBLIC
-  USING (true);
-
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."whatsapp_logs" TO "anon", "authenticated";
-
 REVOKE ALL ON TABLE "public"."whatsapp_logs" FROM "postgres";
 
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."whatsapp_logs" TO "postgres";
 
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."whatsapp_logs" TO "service_role";
+
+REVOKE ALL ON TABLE "public"."whatsapp_logs" FROM "anon", "authenticated";

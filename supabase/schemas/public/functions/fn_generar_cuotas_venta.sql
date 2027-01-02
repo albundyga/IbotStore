@@ -43,10 +43,8 @@ BEGIN
 END;
 $function$;
 
-GRANT EXECUTE ON FUNCTION "public"."fn_generar_cuotas_venta"() TO PUBLIC;
+REVOKE ALL ON FUNCTION "public"."fn_generar_cuotas_venta"() FROM PUBLIC, "anon", "authenticated", "service_role";
 
 REVOKE ALL ON FUNCTION "public"."fn_generar_cuotas_venta"() FROM "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."fn_generar_cuotas_venta"() TO "postgres";
-
-REVOKE ALL ON FUNCTION "public"."fn_generar_cuotas_venta"() FROM "anon", "authenticated", "service_role";

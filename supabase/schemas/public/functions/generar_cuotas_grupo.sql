@@ -17,6 +17,13 @@ DECLARE
   v_monto_cuota numeric;
   v_cuotas_a_generar integer;
 BEGIN
+  IF NOT (
+    COALESCE(auth.jwt() ->> 'email', '') = 'aarias74@gmail.com'
+    OR COALESCE(auth.jwt() ->> 'role', '') = 'service_role'
+  ) THEN
+    RAISE EXCEPTION 'No autorizado' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
   -- 1. Candado: evitar generar cuotas > 0 dos veces para el mismo grupo
   IF EXISTS (
     SELECT 1
@@ -86,10 +93,12 @@ BEGIN
 END;
 $function$;
 
-GRANT EXECUTE ON FUNCTION "public"."generar_cuotas_grupo"(text, date, integer) TO PUBLIC;
+REVOKE ALL ON FUNCTION "public"."generar_cuotas_grupo"(text, date, integer) FROM PUBLIC, "anon";
+
+GRANT EXECUTE ON FUNCTION "public"."generar_cuotas_grupo"(text, date, integer) TO "authenticated";
 
 REVOKE ALL ON FUNCTION "public"."generar_cuotas_grupo"(text, date, integer) FROM "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."generar_cuotas_grupo"(text, date, integer) TO "postgres";
 
-REVOKE ALL ON FUNCTION "public"."generar_cuotas_grupo"(text, date, integer) FROM "anon", "authenticated", "service_role";
+GRANT EXECUTE ON FUNCTION "public"."generar_cuotas_grupo"(text, date, integer) TO "service_role";

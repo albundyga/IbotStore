@@ -12,16 +12,6 @@ CREATE TABLE "public"."whatsapp_config" (
 ALTER TABLE "public"."whatsapp_config"
   ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Permitir lectura publica whatsapp_config" ON "public"."whatsapp_config"
-  FOR SELECT
-  TO PUBLIC
-  USING (true);
-
-CREATE POLICY "Permitir lectura/escritura autenticada" ON "public"."whatsapp_config"
-  FOR ALL
-  TO PUBLIC
-  USING (true);
-
 REVOKE ALL ON TABLE "public"."whatsapp_config" FROM "postgres";
 
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."whatsapp_config" TO "postgres";

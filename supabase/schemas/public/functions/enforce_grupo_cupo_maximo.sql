@@ -51,10 +51,8 @@ BEGIN
 END;
 $function$;
 
-GRANT EXECUTE ON FUNCTION "public"."enforce_grupo_cupo_maximo"() TO PUBLIC;
+REVOKE ALL ON FUNCTION "public"."enforce_grupo_cupo_maximo"() FROM PUBLIC, "anon", "authenticated", "service_role";
 
 REVOKE ALL ON FUNCTION "public"."enforce_grupo_cupo_maximo"() FROM "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."enforce_grupo_cupo_maximo"() TO "postgres";
-
-REVOKE ALL ON FUNCTION "public"."enforce_grupo_cupo_maximo"() FROM "anon", "authenticated", "service_role";

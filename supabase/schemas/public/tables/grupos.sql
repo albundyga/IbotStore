@@ -7,12 +7,23 @@ CREATE TABLE "public"."grupos" (
   CONSTRAINT "grupos_pkey" PRIMARY KEY (id)
 );
 
+ALTER TABLE "public"."grupos"
+  ENABLE ROW LEVEL SECURITY;
+
 ALTER SEQUENCE "public"."grupos_id_seq" OWNED BY "public"."grupos"."id";
 
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."grupos" TO "anon", "authenticated";
+CREATE POLICY "grupos_admin_all" ON "public"."grupos"
+  FOR ALL
+  TO "authenticated"
+  USING (((auth.jwt() ->> 'email'::text) = 'aarias74@gmail.com'::text))
+  WITH CHECK (((auth.jwt() ->> 'email'::text) = 'aarias74@gmail.com'::text));
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."grupos" TO "authenticated";
 
 REVOKE ALL ON TABLE "public"."grupos" FROM "postgres";
 
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."grupos" TO "postgres";
 
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."grupos" TO "service_role";
+
+REVOKE ALL ON TABLE "public"."grupos" FROM "anon";

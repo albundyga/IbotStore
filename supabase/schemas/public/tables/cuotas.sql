@@ -24,6 +24,12 @@ CREATE INDEX idx_cuotas_pendientes ON public.cuotas USING btree (pagada, fecha_v
 CREATE UNIQUE INDEX idx_cuotas_referencia_unica ON public.cuotas USING btree (referencia_pago)
   WHERE ((referencia_pago IS NOT NULL) AND (referencia_pago <> ''::text));
 
+CREATE POLICY "cuotas_admin_all" ON "public"."cuotas"
+  FOR ALL
+  TO "authenticated"
+  USING (((auth.jwt() ->> 'email'::text) = 'aarias74@gmail.com'::text))
+  WITH CHECK (((auth.jwt() ->> 'email'::text) = 'aarias74@gmail.com'::text));
+
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."cuotas" TO "authenticated";
 
 REVOKE ALL ON TABLE "public"."cuotas" FROM "postgres";
