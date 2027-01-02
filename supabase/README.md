@@ -49,3 +49,11 @@ Run `supabase --help` to see what the CLI can do, or read the [local development
   ```
 
 - Pendiente opcional: la limitación de peticiones es por isolate de la Edge Function y se pierde al reciclarse; para un límite global haría falta Redis/base de datos o añadir CAPTCHA con un proveedor externo.
+
+## Portal del preinscrito y pago de la cuota 0 (2027-01-02)
+
+- El WhatsApp de confirmación de preinscripción incluye el enlace al portal del cliente con el teléfono en `?tel=`. El enlace usa el origen actual permitido: en GitHub Pages apunta a `https://albundyga.github.io/IbotStore/cliente.html?...` y en producción a `https://ibotstore.san.co.ve/cliente.html?...`.
+- La RPC `obtener_portal_cliente` ya devuelve la venta del preinscrito (estado `por_aprobar`, grupo `Por Asignar`) y su cuota 0; no fue necesario cambiar su lógica ni relajar policies.
+- En `cliente.html`, al elegir **Pago Móvil** se muestran los datos de destino `0105 Mercantil`, cédula `29660089` y teléfono `04243752291`, cada uno con botón de copiar y un botón **Copiar todos**. Los campos actuales **Banco Emisor** y **Número de Referencia** se mantienen para reportar el pago.
+- El selector de Banco Emisor se amplió a 27 bancos activos de Venezuela con sus códigos, tomando como referencia el catálogo público de códigos SUDEBAN/BCV: <https://github.com/Dansware03/bancos-venezuela-codigos>.
+- La aprobación de una inscripción en el panel ahora comprueba que la cuota 0 esté pagada; si existe y no está pagada, bloquea la aprobación con un aviso. El pago debe aprobarse primero desde **Por Aprobar**.

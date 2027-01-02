@@ -5,7 +5,9 @@ import {
     actualizarMontoSegunCuota,
     cambiarMetodoPagoUI,
     cerrarModalReportarPago,
-    enviarReportePago
+    enviarReportePago,
+    copiarDatoPagoMovil,
+    copiarDatosPagoMovil
 } from './modules/portalCliente.js';
 
 Object.assign(window, {
@@ -15,7 +17,9 @@ Object.assign(window, {
     actualizarMontoSegunCuota,
     cambiarMetodoPagoUI,
     cerrarModalReportarPago,
-    enviarReportePago
+    enviarReportePago,
+    copiarDatoPagoMovil,
+    copiarDatosPagoMovil
 });
 
 window.addEventListener('DOMContentLoaded', () => {

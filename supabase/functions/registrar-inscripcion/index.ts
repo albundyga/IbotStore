@@ -26,6 +26,17 @@ function buildCorsHeaders(req: Request): Record<string, string> {
   };
 }
 
+function buildSiteBase(req: Request): string {
+  const origin = req.headers.get("origin") || "";
+  if (origin === "https://albundyga.github.io") {
+    return "https://albundyga.github.io/IbotStore";
+  }
+  if (ALLOWED_ORIGINS.has(origin)) {
+    return origin;
+  }
+  return "https://ibotstore.san.co.ve";
+}
+
 function jsonResponse(req: Request, payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
     status,
@@ -413,9 +424,12 @@ Deno.serve(async (req: Request) => {
     const monto = Number(ventaInfo?.precio_acordado ?? precio);
     const cuota = Number(ventaInfo?.valor_cuota ?? (monto / 10));
 
+    const enlacePortal = `${buildSiteBase(req)}/cliente.html?tel=${encodeURIComponent(telefonoCliente)}`;
+
     const mensajePreinscrito = `¡Hola, ${nombreCliente}! 👋\n\n` +
       `Recibimos tu solicitud de inscripción en *IbotStore* para el equipo *${modelo}*.\n\n` +
-      `Tu solicitud quedó registrada y está *en revisión*. Te avisaremos por aquí cuando sea aprobada y se te asigne un grupo.\n\n` +
+      `Tu solicitud quedó registrada y está *en revisión*. Puedes consultar tu solicitud y tu cuota de inscripción en tu portal:\n${enlacePortal}\n\n` +
+      `Te avisaremos por aquí cuando sea aprobada y se te asigne un grupo.\n\n` +
       `¡Gracias por confiar en nosotros!`;
 
     const mensajeAdmin = `*¡NUEVA INSCRIPCIÓN DESDE EL CATÁLOGO!*\n\n` +

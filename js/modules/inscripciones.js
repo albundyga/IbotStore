@@ -174,6 +174,22 @@ export async function aprobarInscripcionConGrupo(clienteId, ventaId) {
         const cli = ventaInfo.clientes;
         if (!cli) throw new Error('No se pudo recuperar la información del cliente.');
 
+        const { data: cuotaInscripcion, error: errCuotaInscripcion } = await supabaseClient
+            .from('cuotas')
+            .select('id, pagada')
+            .eq('venta_id', ventaId)
+            .eq('numero_cuota', 0)
+            .maybeSingle();
+
+        if (errCuotaInscripcion) {
+            throw new Error('No se pudo verificar el pago de la cuota de inscripción.');
+        }
+
+        if (cuotaInscripcion && cuotaInscripcion.pagada !== true) {
+            alert('No se puede aprobar la inscripción: la cuota de inscripción (cuota 0) aún no ha sido pagada y verificada.');
+            return;
+        }
+
         const nombre = cli.nombre_completo;
         const cedula = cli.cedula;
         const telefono = cli.telefono_whatsapp;

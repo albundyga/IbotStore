@@ -4,9 +4,65 @@ import { escaparHtml, validarTelefonoVE } from '../utils/seguridad.js';
 let clienteActual = null;
 let ventaActual = null;
 let cuotasCliente = [];
+let copiaTimer = null;
 
 function refrescarIconos() {
     window.lucide?.createIcons?.();
+}
+
+function mostrarEstadoCopia(mensaje) {
+    const estado = document.getElementById('pago-movil-copy-status');
+    if (!estado) return;
+    estado.textContent = mensaje;
+    estado.classList.remove('hidden');
+    if (copiaTimer) clearTimeout(copiaTimer);
+    copiaTimer = setTimeout(() => {
+        estado.classList.add('hidden');
+        estado.textContent = '';
+    }, 1800);
+}
+
+async function copiarAlPortapapeles(texto, mensajeExito) {
+    if (!texto) return;
+
+    try {
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(texto);
+        } else {
+            const area = document.createElement('textarea');
+            area.value = texto;
+            area.style.position = 'fixed';
+            area.style.opacity = '0';
+            document.body.appendChild(area);
+            area.focus();
+            area.select();
+            const copiado = document.execCommand('copy');
+            area.remove();
+            if (!copiado) throw new Error('No se pudo copiar');
+        }
+        mostrarEstadoCopia(mensajeExito);
+    } catch {
+        alert('No se pudo copiar al portapapeles.');
+    }
+}
+
+export async function copiarDatoPagoMovil(campo) {
+    const ids = {
+        banco: 'pm-banco',
+        cedula: 'pm-cedula',
+        telefono: 'pm-telefono'
+    };
+    const elemento = document.getElementById(ids[campo] || '');
+    if (!elemento) return;
+    await copiarAlPortapapeles(elemento.textContent.trim(), 'Dato copiado.');
+}
+
+export async function copiarDatosPagoMovil() {
+    const banco = document.getElementById('pm-banco')?.textContent?.trim() || '';
+    const cedula = document.getElementById('pm-cedula')?.textContent?.trim() || '';
+    const telefono = document.getElementById('pm-telefono')?.textContent?.trim() || '';
+    const texto = `Banco: ${banco}\nCédula: ${cedula}\nTeléfono: ${telefono}`;
+    await copiarAlPortapapeles(texto, 'Todos los datos copiados.');
 }
 
 function esUrlSegura(url) {
@@ -195,6 +251,7 @@ export function cambiarMetodoPagoUI() {
     const metodo = document.getElementById('pago_metodo')?.value;
     const banner = document.getElementById('banner-metodo-info');
     const campoBanco = document.getElementById('campo-banco-origen');
+    const datosPagoMovil = document.getElementById('datos-pago-movil');
     const lblRef = document.getElementById('lbl-referencia');
     const inputRef = document.getElementById('pago_referencia');
     const btnSubmit = document.getElementById('btn-submit-pago');
@@ -203,6 +260,7 @@ export function cambiarMetodoPagoUI() {
 
     if (metodo === 'Binance') {
         campoBanco?.classList.add('hidden');
+        datosPagoMovil?.classList.add('hidden');
         lblRef.textContent = 'Order ID / TxID de Binance';
         inputRef.placeholder = 'Ej. 469025416396423168';
         banner.className = 'bg-amber-950/40 border border-amber-700/50 p-2.5 rounded-xl text-[11px] text-amber-200 space-y-1';
@@ -215,6 +273,7 @@ export function cambiarMetodoPagoUI() {
         btnSubmit.innerHTML = `<i data-lucide="zap" class="w-4 h-4"></i> Verificar Pago en Binance`;
     } else {
         campoBanco?.classList.remove('hidden');
+        datosPagoMovil?.classList.toggle('hidden', metodo !== 'Pago Móvil');
         lblRef.textContent = 'Número de Referencia Bancaria';
         inputRef.placeholder = 'Ej. 00123456';
         banner.className = 'bg-sky-950/40 border border-sky-700/50 p-2.5 rounded-xl text-[11px] text-sky-200 space-y-1';

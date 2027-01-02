@@ -139,17 +139,69 @@
                     <p>Ingresa el <strong>Order ID</strong> de Binance Pay (ej. 469025416396423168) o el <strong>TxID / Hash</strong> de tu transferencia en USDT. El sistema lo verificará en tiempo real.</p>
                 </div>
 
+                <!-- Datos de destino para Pago Móvil (solo visibles con ese método) -->
+                <div id="datos-pago-movil" class="hidden bg-slate-900 border border-emerald-700/60 p-3 rounded-xl space-y-2">
+                    <div class="flex justify-between items-center gap-2">
+                        <p class="text-[11px] font-bold text-emerald-400">Datos para realizar el Pago Móvil</p>
+                        <button
+                            type="button"
+                            onclick="copiarDatosPagoMovil()"
+                            class="text-[10px] bg-emerald-950 hover:bg-emerald-900 border border-emerald-800 text-emerald-300 px-2 py-1 rounded-lg font-semibold transition cursor-pointer shrink-0">
+                            Copiar todos
+                        </button>
+                    </div>
+                    <div class="space-y-1.5 text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="text-slate-400 w-16">Banco</span>
+                            <span id="pm-banco" class="font-semibold text-white flex-1">0105 Mercantil</span>
+                            <button type="button" onclick="copiarDatoPagoMovil('banco')" class="text-[10px] bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded-lg font-semibold transition cursor-pointer">Copiar</button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-slate-400 w-16">Cédula</span>
+                            <span id="pm-cedula" class="font-semibold text-white flex-1 font-mono">29660089</span>
+                            <button type="button" onclick="copiarDatoPagoMovil('cedula')" class="text-[10px] bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded-lg font-semibold transition cursor-pointer">Copiar</button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-slate-400 w-16">Teléfono</span>
+                            <span id="pm-telefono" class="font-semibold text-white flex-1 font-mono">04243752291</span>
+                            <button type="button" onclick="copiarDatoPagoMovil('telefono')" class="text-[10px] bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded-lg font-semibold transition cursor-pointer">Copiar</button>
+                        </div>
+                    </div>
+                    <p id="pago-movil-copy-status" class="hidden text-[10px] text-emerald-400"></p>
+                    <p class="text-[10px] text-slate-400">Realiza el pago por el monto exacto y luego reporta tu referencia bancaria.</p>
+                </div>
+
                 <!-- Campo Banco (solo visible si es Pago Móvil o Transferencia) -->
                 <div id="campo-banco-origen" class="hidden">
                     <label class="block text-xs font-medium text-slate-300 mb-1">Banco Emisor</label>
                     <select id="pago_banco" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
                         <option value="Banco de Venezuela">Banco de Venezuela (0102)</option>
-                        <option value="Banesco">Banesco (0134)</option>
+                        <option value="Venezolano de Crédito">Venezolano de Crédito (0104)</option>
                         <option value="Mercantil">Mercantil (0105)</option>
-                        <option value="Provincial">BBVA Provincial (0108)</option>
+                        <option value="BBVA Provincial">BBVA Provincial (0108)</option>
                         <option value="Bancaribe">Bancaribe (0114)</option>
-                        <option value="BNC">Banco Nacional de Crédito (0191)</option>
+                        <option value="Banco Exterior">Banco Exterior (0115)</option>
+                        <option value="Banco Caroní">Banco Caroní (0128)</option>
+                        <option value="Banesco">Banesco (0134)</option>
+                        <option value="Banco Sofitasa">Banco Sofitasa (0137)</option>
+                        <option value="Banco Plaza">Banco Plaza (0138)</option>
+                        <option value="Bangente">Bangente (0146)</option>
+                        <option value="Banco Fondo Común">Banco Fondo Común (0151)</option>
+                        <option value="100% Banco">100% Banco (0156)</option>
+                        <option value="DelSur">DelSur (0157)</option>
+                        <option value="Banco del Tesoro">Banco del Tesoro (0163)</option>
+                        <option value="Banco Agrícola">Banco Agrícola (0166)</option>
+                        <option value="Bancrecer">Bancrecer (0168)</option>
+                        <option value="R4 Banco Microfinanciero">R4 Banco Microfinanciero (0169)</option>
+                        <option value="Banco Activo">Banco Activo (0171)</option>
                         <option value="Bancamiga">Bancamiga (0172)</option>
+                        <option value="Banco Internacional de Desarrollo">Banco Internacional de Desarrollo (0173)</option>
+                        <option value="Banplus">Banplus (0174)</option>
+                        <option value="Banco Digital de los Trabajadores">Banco Digital de los Trabajadores (0175)</option>
+                        <option value="BANFANB">BANFANB (0177)</option>
+                        <option value="N58 Banco Digital">N58 Banco Digital (0178)</option>
+                        <option value="Banco Nacional de Crédito">Banco Nacional de Crédito (0191)</option>
+                        <option value="IMCP">IMCP (0601)</option>
                         <option value="Otro Banco">Otro Banco</option>
                     </select>
                 </div>
