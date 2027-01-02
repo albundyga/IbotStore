@@ -57,3 +57,51 @@ Run `supabase --help` to see what the CLI can do, or read the [local development
 - En `cliente.html`, al elegir **Pago Móvil** se muestran los datos de destino `0105 Mercantil`, cédula `29660089` y teléfono `04243752291`, cada uno con botón de copiar y un botón **Copiar todos**. Los campos actuales **Banco Emisor** y **Número de Referencia** se mantienen para reportar el pago.
 - El selector de Banco Emisor se amplió a 27 bancos activos de Venezuela con sus códigos, tomando como referencia el catálogo público de códigos SUDEBAN/BCV: <https://github.com/Dansware03/bancos-venezuela-codigos>.
 - La aprobación de una inscripción en el panel ahora comprueba que la cuota 0 esté pagada; si existe y no está pagada, bloquea la aprobación con un aviso. El pago debe aprobarse primero desde **Por Aprobar**.
+
+## Lector local de Mercantil y conciliación automática (2027-01-02)
+
+- El parche [patches/20270102_mercantil_reconciliacion.sql](patches/20270102_mercantil_reconciliacion.sql) se aplicó a producción con:
+
+  ```powershell
+  npx supabase@latest db query --remote --yes --file supabase/patches/20270102_mercantil_reconciliacion.sql
+  ```
+
+  Antes conviene probarlo en una transacción que termine en `ROLLBACK` (cambiar el `COMMIT` final por `ROLLBACK` en una copia temporal).
+
+- **Cambios en `cuotas`:** se agregaron `monto_pagado_bs numeric(14,2)`, `referencia_mercantil text` y `conciliado_en timestamptz`. El monto reportado debe ser mayor que cero.
+- **Nueva tabla `movimientos_mercantil`:** guarda fecha, referencia, descripción, monto en Bs, tipo, signo (`credito` / `debito` / `desconocido`), estado de conciliación (`pendiente` / `conciliado` / `sin_coincidencia` / `ambiguo`), cuota enlazada, origen, `raw` y marcas de tiempo. La clave única es `(fecha_movimiento, referencia, monto_bs)`.
+  - RLS activa: solo el administrador `aarias74@gmail.com` puede hacer `SELECT` con su sesión autenticada. `anon` no tiene acceso. La escritura y la conciliación se hacen con `service_role` desde la Edge Function.
+  - Un trigger mantiene `actualizado_en` al día.
+- **RPC `reportar_pago_manual_cuota`:** ahora recibe `p_monto_pagado_bs numeric` (además de los cinco parámetros anteriores). Si el monto falta o no es mayor que cero devuelve `INVALID_AMOUNT_BS`; al registrar el reporte guarda `monto_pagado_bs` y limpia `referencia_mercantil` / `conciliado_en`. La firma antigua de 5 argumentos fue eliminada y los permisos de `anon` / `authenticated` se conservaron.
+- **RPC `obtener_portal_cliente`:** devuelve `monto_pagado_bs` dentro de cada cuota para que el cliente vea lo que reportó.
+- **Regla de conciliación (AND):** una cuota en `en_revision` se auto-concilia únicamente si coinciden **ambos** datos:
+  1. Los **últimos 4 dígitos** (solo dígitos) de la referencia reportada por el cliente.
+  2. El **monto exacto** en bolívares, con dos decimales.
+
+  Condiciones adicionales: el movimiento debe ser un **crédito** y la coincidencia debe ser **única** (un movimiento y una cuota para esa combinación). Si hay varias cuotas o movimientos para la misma clave, el movimiento queda `ambiguo`. Si no hay cuota, queda `sin_coincidencia`. Los débitos nunca se usan y los movimientos con signo `desconocido` se guardan pero no se concilian automáticamente.
+- **Reintentos:** la Edge Function vuelve a evaluar todos los movimientos no conciliados y todas las cuotas en revisión en cada envío. No importa si el movimiento bancario aparece antes o después del reporte del cliente.
+- **Resultado:** la cuota queda `pagada = true`, `estado_verificacion = 'aprobado_mercantil'`, con `referencia_mercantil` y `conciliado_en`. El portal muestra la etiqueta **Pagada (Mercantil ✓)**. La actualización es condicional para no acreditar dos veces la misma cuota.
+- **Edge Function `mercantil-movimientos`:** desplegada con `--no-verify-jwt`, porque valida su propio header `x-reader-token` contra el secreto `MERCANTIL_READER_TOKEN`. Sin token o con token incorrecto responde 401. Acepta `POST` con `{ "movimientos": [ ... ] }` y responde solo un resumen numérico. Deploy:
+
+  ```powershell
+  npx supabase@latest functions deploy mercantil-movimientos --use-api --no-verify-jwt --yes
+  ```
+
+  El secreto se configura sin exponerlo en el chat ni en el repositorio:
+
+  ```powershell
+  npx supabase@latest secrets set --env-file <archivo-temporal-con-MERCANTIL_READER_TOKEN> --yes
+  ```
+
+- **Lector local (`tools/mercantil-reader/`):**
+  - Servicio Node con `playwright-core` que usa el Google Chrome instalado y un perfil persistente en `%USERPROFILE%\.ibotstore\mercantil-profile`.
+  - El administrador inicia sesión **manualmente** en Mercantil en Línea, navega a **Consultas → Detalle de cuenta** y pulsa Enter en la consola. El lector nunca guarda usuario, clave ni OTP, no automatiza el login y no entra a Transferencias ni Pagos.
+  - Cada 60 segundos (configurable) lee la tabla visible y envía los movimientos a la Edge Function. Si la sesión expira, hay que iniciar sesión manualmente otra vez.
+  - Configuración local en `%USERPROFILE%\.ibotstore\mercantil-reader.env` (fuera del repositorio), con `SUPABASE_URL`, `MERCANTIL_READER_TOKEN`, `MERCANTIL_LOGIN_URL` y `MERCANTIL_POLL_SECONDS`. El token no se imprime ni se sube a Git.
+  - Uso: `cd tools\mercantil-reader`, `npm install` y `npm start`. Prueba del extractor con HTML sintético: `npm test`.
+  - Limitaciones: lee solo la tabla visible, no pagina ni descarga el estado de cuenta. El estado de cuenta que descarga el banco es del mes vencido y sirve para auditoría posterior, no para verificación en tiempo real. Es automatización del portal web, no una API oficial; puede romperse si cambia la interfaz y debe revisarse contra los términos de Mercantil en Línea.
+  - Si un movimiento queda con signo desconocido, la cuota permanece en revisión para aprobación manual. El lector no envía WhatsApp al cliente al conciliar.
+
+- **Panel admin:** **Por Aprobar** muestra el monto pagado en Bs reportado por el cliente. Al rechazar un reporte se limpian `monto_pagado_bs`, `referencia_mercantil` y `conciliado_en`.
+- **Pruebas realizadas:** se validó la RPC con monto en Bs, el rechazo sin monto, la autorización por token y la conciliación con tres movimientos sintéticos (solo coincidió el que tenía el monto y los últimos 4 dígitos correctos). Los datos de prueba se eliminaron y la cuota de prueba se restauró a su estado original.
+- Recordatorio: al regenerar el esquema con `db pull --declarative`, revisar y redactar cualquier secreto que aparezca en `whatsapp_config` o `_cluster/misc.sql` antes de hacer commit.

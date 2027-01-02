@@ -40,7 +40,7 @@ export async function cargarPagosPorAprobar() {
     const { data, error } = await supabaseClient
         .from('cuotas')
         .select(`
-            id, numero_cuota, monto_esperado, fecha_vencimiento, metodo_pago, referencia_pago,
+            id, numero_cuota, monto_esperado, fecha_vencimiento, metodo_pago, referencia_pago, monto_pagado_bs,
             ventas (
                 grupo, numero_orden_entrega,
                 clientes ( nombre_completo, telefono_whatsapp, cedula ),
@@ -81,6 +81,14 @@ export async function cargarPagosPorAprobar() {
         const fechaVencimiento = escaparHtml(c.fecha_vencimiento);
         const metodoSeguro = escaparHtml(c.metodo_pago || 'N/D');
         const referenciaSegura = escaparHtml(c.referencia_pago || 'N/D');
+        const montoBsTexto =
+            c.monto_pagado_bs === null || c.monto_pagado_bs === undefined
+                ? 'No informado'
+                : 'Bs ' + Number(c.monto_pagado_bs).toLocaleString('es-VE', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2
+                  });
+        const montoBsSeguro = escaparHtml(montoBsTexto);
 
         const card = document.createElement('div');
         card.className = 'bg-slate-900 border border-amber-700/50 p-3.5 rounded-xl space-y-2.5 shadow';
@@ -107,6 +115,10 @@ export async function cargarPagosPorAprobar() {
                 <div class="flex justify-between">
                     <span class="text-slate-400">N° Referencia:</span>
                     <strong class="text-amber-300 font-mono select-all">${referenciaSegura}</strong>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Monto pagado en Bs:</span>
+                    <strong class="text-emerald-300">${montoBsSeguro}</strong>
                 </div>
                 <div class="flex justify-between">
                     <span class="text-slate-400">Vencimiento cuota:</span>
@@ -188,6 +200,9 @@ export async function rechazarPagoManual(cuotaId, telefono, nombreCliente, numCu
             pagada: false,
             referencia_pago: null,
             metodo_pago: null,
+            monto_pagado_bs: null,
+            referencia_mercantil: null,
+            conciliado_en: null,
             estado_verificacion: 'rechazado'
         })
         .eq('id', cuotaId);
@@ -217,7 +232,7 @@ export async function cargarCuotasPendientes() {
     const { data, error } = await supabaseClient
         .from('cuotas')
         .select(`
-            id, numero_cuota, monto_esperado, fecha_vencimiento, pagada, estado_verificacion,
+            id, numero_cuota, monto_esperado, fecha_vencimiento, pagada, estado_verificacion, monto_pagado_bs,
             ventas (
                 grupo, numero_orden_entrega,
                 clientes ( nombre_completo, telefono_whatsapp, cedula ),
@@ -253,6 +268,13 @@ export async function cargarCuotasPendientes() {
         const monto = escaparHtml(cuota.monto_esperado);
         const fechaVencimiento = escaparHtml(cuota.fecha_vencimiento);
         const enRevision = cuota.estado_verificacion === 'en_revision';
+        const montoBsTexto =
+            cuota.monto_pagado_bs === null || cuota.monto_pagado_bs === undefined
+                ? ''
+                : 'Bs ' + Number(cuota.monto_pagado_bs).toLocaleString('es-VE', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2
+                  });
 
         const tRec = `🔔 *IbotStore - Recordatorio de Cuota*\n\nHola *${cliente.nombre_completo}*, te recordamos tu cuota N° *${cuota.numero_cuota}* por *$${cuota.monto_esperado}* con vencimiento el *${cuota.fecha_vencimiento}*.\n¡Atentos a tu pago!`;
         const tCon = `✅ *IbotStore - Pago Recibido*\n\nHola *${cliente.nombre_completo}*, confirmamos recibido el pago de tu cuota N° *${cuota.numero_cuota}* por *$${cuota.monto_esperado}*.\n¡Gracias por tu puntualidad!`;
@@ -274,6 +296,7 @@ export async function cargarCuotasPendientes() {
                     </div>
                     <h3 class="font-bold text-base text-white mt-0.5">${nombreCliente}</h3>
                     <p class="text-xs text-slate-400">Cédula: ${cedula} | Prod: ${nombreProducto}</p>
+                    ${enRevision && montoBsTexto ? `<p class="text-xs text-sky-300 mt-0.5">Monto reportado: ${escaparHtml(montoBsTexto)}</p>` : ''}
                 </div>
                 <div class="text-right">
                     <span class="text-base font-bold text-white">$${monto}</span>

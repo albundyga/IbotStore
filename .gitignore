@@ -10,3 +10,9 @@ supabase/functions/.env.*
 # Estado local y logs
 debug.log
 *.log
+
+# Lector local de Mercantil
+tools/mercantil-reader/node_modules/
+tools/mercantil-reader/.npm-cache/
+tools/mercantil-reader/.env
+tools/mercantil-reader/.env.*

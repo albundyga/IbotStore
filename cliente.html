@@ -211,6 +211,13 @@
                     <input type="text" id="pago_referencia" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500 font-mono" placeholder="Ej. 469025416396423168">
                 </div>
 
+                <!-- Monto en Bs (solo Pago Móvil / Transferencia) -->
+                <div id="campo-monto-bs" class="hidden">
+                    <label for="pago_monto_bs" class="block text-xs font-medium text-slate-300 mb-1">Monto pagado en Bs</label>
+                    <input type="text" inputmode="decimal" autocomplete="off" id="pago_monto_bs" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-emerald-500 font-mono" placeholder="Ej. 1.000,00">
+                    <p class="text-[10px] text-slate-400 mt-1">Escribe el monto exacto que debitó tu banco en bolívares. Se verificará junto con los últimos 4 dígitos de tu referencia.</p>
+                </div>
+
                 <div>
                     <label class="block text-xs font-medium text-slate-300 mb-1">Monto de la Cuota ($ USD)</label>
                     <input type="number" step="0.01" id="pago_monto" required readonly class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-emerald-400 font-bold text-sm focus:outline-none">

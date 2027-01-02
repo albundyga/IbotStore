@@ -11,6 +11,10 @@ CREATE TABLE "public"."cuotas" (
   "comprobante_url"     text,
   "estado_verificacion" text                     DEFAULT 'pendiente'::text,
   "notificacion"        integer                  NOT NULL DEFAULT 0,
+  "monto_pagado_bs"     numeric(14,2),
+  "referencia_mercantil" text,
+  "conciliado_en"       timestamp with time zone,
+  CONSTRAINT "cuotas_monto_pagado_bs_check" CHECK ((monto_pagado_bs IS NULL) OR (monto_pagado_bs > 0)),
   CONSTRAINT "cuotas_pkey" PRIMARY KEY (id),
   CONSTRAINT "cuotas_venta_id_fkey" FOREIGN KEY (venta_id) REFERENCES public.ventas(id) ON DELETE CASCADE
 );

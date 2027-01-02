@@ -75,6 +75,39 @@ function esUrlSegura(url) {
     }
 }
 
+function parsearMontoBs(valor) {
+    let texto = String(valor ?? '').replace(/[^\d.,]/g, '').trim();
+    if (!texto) return null;
+
+    const tienePunto = texto.includes('.');
+    const tieneComa = texto.includes(',');
+
+    if (tienePunto && tieneComa) {
+        const separadorDecimal = texto.lastIndexOf('.') > texto.lastIndexOf(',') ? '.' : ',';
+        const separadorMiles = separadorDecimal === '.' ? ',' : '.';
+        texto = texto.split(separadorMiles).join('');
+        texto = texto.replace(separadorDecimal, '.');
+    } else if (tieneComa) {
+        const partes = texto.split(',');
+        if (partes.length === 2 && partes[1].length > 0 && partes[1].length <= 2) {
+            texto = partes[0] + '.' + partes[1];
+        } else {
+            texto = texto.split(',').join('');
+        }
+    } else if (tienePunto) {
+        const partes = texto.split('.');
+        if (!(partes.length === 2 && partes[1].length > 0 && partes[1].length <= 2)) {
+            texto = texto.split('.').join('');
+        }
+    }
+
+    const numero = Number(texto);
+    if (!Number.isFinite(numero) || numero <= 0) return null;
+
+    const redondeado = Math.round(numero * 100) / 100;
+    return redondeado > 0 ? redondeado : null;
+}
+
 async function extraerMensajeErrorFunction(error, data) {
     if (data && typeof data === 'object' && data.message) {
         return String(data.message);
@@ -169,13 +202,26 @@ export function renderizarCuotasCliente() {
         const fechaVencimiento = escaparHtml(c.fecha_vencimiento);
         const referenciaPago = escaparHtml(c.referencia_pago || '');
         const montoEsperado = escaparHtml(c.monto_esperado);
+        const montoPagadoBs =
+            c.monto_pagado_bs === null || c.monto_pagado_bs === undefined || c.monto_pagado_bs === ''
+                ? ''
+                : Number(c.monto_pagado_bs).toLocaleString('es-VE', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2
+                  });
 
         let badgeClase = 'bg-amber-950 text-amber-400 border border-amber-800';
         let badgeTexto = 'Pendiente';
 
         if (c.pagada) {
             badgeClase = 'bg-emerald-950 text-emerald-400 border border-emerald-800';
-            badgeTexto = c.metodo_pago === 'Binance' ? 'Pagada (Binance ✓)' : 'Pagada';
+            if (c.estado_verificacion === 'aprobado_mercantil') {
+                badgeTexto = 'Pagada (Mercantil ✓)';
+            } else if (c.metodo_pago === 'Binance') {
+                badgeTexto = 'Pagada (Binance ✓)';
+            } else {
+                badgeTexto = 'Pagada';
+            }
         } else if (enRevision) {
             badgeClase = 'bg-sky-950 text-sky-400 border border-sky-800';
             badgeTexto = 'En Revisión';
@@ -191,6 +237,7 @@ export function renderizarCuotasCliente() {
                 <span class="font-bold text-white">Cuota N° ${numeroCuota}</span>
                 <p class="text-slate-400 text-[10px]">Vencimiento: ${fechaVencimiento}</p>
                 ${referenciaPago ? `<p class="text-slate-500 text-[10px] font-mono">Ref: ${referenciaPago}</p>` : ''}
+                ${montoPagadoBs ? `<p class="text-slate-400 text-[10px]">Monto reportado: Bs ${montoPagadoBs}</p>` : ''}
             </div>
             <div class="text-right">
                 <span class="font-bold text-white block">$${montoEsperado}</span>
@@ -231,6 +278,9 @@ export function abrirModalReportarPago() {
     const montoInput = document.getElementById('pago_monto');
     if (montoInput) montoInput.value = listaPendientes[0].monto_esperado;
 
+    const montoBsInput = document.getElementById('pago_monto_bs');
+    if (montoBsInput) montoBsInput.value = '';
+
     const metodoSelect = document.getElementById('pago_metodo');
     if (metodoSelect) metodoSelect.value = 'Binance';
 
@@ -255,12 +305,19 @@ export function cambiarMetodoPagoUI() {
     const lblRef = document.getElementById('lbl-referencia');
     const inputRef = document.getElementById('pago_referencia');
     const btnSubmit = document.getElementById('btn-submit-pago');
+    const campoMontoBs = document.getElementById('campo-monto-bs');
+    const inputMontoBs = document.getElementById('pago_monto_bs');
 
     if (!banner || !lblRef || !inputRef || !btnSubmit) return;
 
     if (metodo === 'Binance') {
         campoBanco?.classList.add('hidden');
         datosPagoMovil?.classList.add('hidden');
+        campoMontoBs?.classList.add('hidden');
+        if (inputMontoBs) {
+            inputMontoBs.disabled = true;
+            inputMontoBs.required = false;
+        }
         lblRef.textContent = 'Order ID / TxID de Binance';
         inputRef.placeholder = 'Ej. 469025416396423168';
         banner.className = 'bg-amber-950/40 border border-amber-700/50 p-2.5 rounded-xl text-[11px] text-amber-200 space-y-1';
@@ -274,6 +331,11 @@ export function cambiarMetodoPagoUI() {
     } else {
         campoBanco?.classList.remove('hidden');
         datosPagoMovil?.classList.toggle('hidden', metodo !== 'Pago Móvil');
+        campoMontoBs?.classList.remove('hidden');
+        if (inputMontoBs) {
+            inputMontoBs.disabled = false;
+            inputMontoBs.required = true;
+        }
         lblRef.textContent = 'Número de Referencia Bancaria';
         inputRef.placeholder = 'Ej. 00123456';
         banner.className = 'bg-sky-950/40 border border-sky-700/50 p-2.5 rounded-xl text-[11px] text-sky-200 space-y-1';
@@ -301,6 +363,7 @@ export async function enviarReportePago(e) {
     const metodo = document.getElementById('pago_metodo')?.value || '';
     const referencia = document.getElementById('pago_referencia')?.value?.trim() || '';
     const banco = document.getElementById('pago_banco')?.value || '';
+    const montoBsTexto = document.getElementById('pago_monto_bs')?.value?.trim() || '';
 
     const btnSubmit = document.getElementById('btn-submit-pago');
     const textoOriginal = btnSubmit ? btnSubmit.innerHTML : '';
@@ -344,6 +407,11 @@ export async function enviarReportePago(e) {
             cerrarModalReportarPago();
             renderizarCuotasCliente();
         } else {
+            const montoBs = parsearMontoBs(montoBsTexto);
+            if (!montoBs) {
+                throw new Error('Ingresa el monto pagado en Bs, mayor que cero (ej. 1.000,00).');
+            }
+
             if (btnSubmit) btnSubmit.textContent = 'Enviando reporte...';
 
             const telefonoActual =
@@ -356,7 +424,8 @@ export async function enviarReportePago(e) {
                 p_telefono: telefonoActual,
                 p_metodo: metodo,
                 p_banco: banco,
-                p_referencia: referencia
+                p_referencia: referencia,
+                p_monto_pagado_bs: montoBs
             });
 
             if (error) {
@@ -376,6 +445,7 @@ export async function enviarReportePago(e) {
                         ...c,
                         metodo_pago: metodoCompleto,
                         referencia_pago: referencia,
+                        monto_pagado_bs: montoBs,
                         estado_verificacion: 'en_revision'
                     }
                     : c

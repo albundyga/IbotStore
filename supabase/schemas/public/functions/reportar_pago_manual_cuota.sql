@@ -1,9 +1,10 @@
 CREATE OR REPLACE FUNCTION public.reportar_pago_manual_cuota (
-  p_cuota_id   uuid,
-  p_telefono   text,
-  p_metodo     text,
-  p_banco      text,
-  p_referencia text
+  p_cuota_id uuid,
+  p_telefono text,
+  p_metodo text,
+  p_banco text,
+  p_referencia text,
+  p_monto_pagado_bs numeric DEFAULT NULL
 )
   RETURNS jsonb
   LANGUAGE plpgsql
@@ -17,6 +18,7 @@ DECLARE
     v_metodo text := btrim(COALESCE(p_metodo, ''));
     v_banco text := btrim(COALESCE(p_banco, ''));
     v_metodo_completo text;
+    v_monto_bs numeric(14,2);
 BEGIN
     -- Normalizar 04xxxxxxxxx -> 584xxxxxxxxx
     IF v_tel_limpio ~ '^04[0-9]{9}$' THEN
@@ -38,6 +40,17 @@ BEGIN
             'message', 'Número de referencia inválido.'
         );
     END IF;
+
+    -- El monto pagado en Bs es obligatorio para poder conciliar con Mercantil.
+    IF p_monto_pagado_bs IS NULL OR p_monto_pagado_bs <= 0 OR p_monto_pagado_bs > 999999999999.99 THEN
+        RETURN jsonb_build_object(
+            'ok', false,
+            'code', 'INVALID_AMOUNT_BS',
+            'message', 'Debes indicar el monto pagado en bolívares, mayor que cero.'
+        );
+    END IF;
+
+    v_monto_bs := round(p_monto_pagado_bs, 2);
 
     -- Bloquear la cuota y verificar que pertenezca al teléfono consultado
     SELECT c.*
@@ -82,6 +95,9 @@ BEGIN
     SET
         metodo_pago = v_metodo_completo,
         referencia_pago = v_ref_limpia,
+        monto_pagado_bs = v_monto_bs,
+        referencia_mercantil = NULL,
+        conciliado_en = NULL,
         estado_verificacion = 'en_revision'
     WHERE id = p_cuota_id;
 
@@ -89,6 +105,7 @@ BEGIN
         'ok', true,
         'code', 'SENT_TO_REVIEW',
         'metodo_completo', v_metodo_completo,
+        'monto_pagado_bs', v_monto_bs,
         'message', 'Reporte enviado. Tu pago quedó "En Revisión".'
     );
 EXCEPTION
@@ -101,10 +118,10 @@ EXCEPTION
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION "public"."reportar_pago_manual_cuota"(uuid, text, text, text, text) FROM PUBLIC, "service_role";
+REVOKE ALL ON FUNCTION "public"."reportar_pago_manual_cuota"(uuid, text, text, text, text, numeric) FROM PUBLIC, "service_role";
 
-GRANT EXECUTE ON FUNCTION "public"."reportar_pago_manual_cuota"(uuid, text, text, text, text) TO "anon", "authenticated";
+GRANT EXECUTE ON FUNCTION "public"."reportar_pago_manual_cuota"(uuid, text, text, text, text, numeric) TO "anon", "authenticated";
 
-REVOKE ALL ON FUNCTION "public"."reportar_pago_manual_cuota"(uuid, text, text, text, text) FROM "postgres";
+REVOKE ALL ON FUNCTION "public"."reportar_pago_manual_cuota"(uuid, text, text, text, text, numeric) FROM "postgres";
 
-GRANT EXECUTE ON FUNCTION "public"."reportar_pago_manual_cuota"(uuid, text, text, text, text) TO "postgres";
+GRANT EXECUTE ON FUNCTION "public"."reportar_pago_manual_cuota"(uuid, text, text, text, text, numeric) TO "postgres";

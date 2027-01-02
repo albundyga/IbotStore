@@ -1,0 +1,17 @@
+{
+  "name": "ibotstore-mercantil-reader",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lector local de solo lectura de los movimientos de Mercantil en Línea Personas para IbotStore.",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node test/extractor.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}

@@ -83,6 +83,7 @@ BEGIN
                 'pagada', c.pagada,
                 'metodo_pago', c.metodo_pago,
                 'referencia_pago', c.referencia_pago,
+                'monto_pagado_bs', c.monto_pagado_bs,
                 'estado_verificacion', c.estado_verificacion
             )
             ORDER BY c.numero_cuota ASC
