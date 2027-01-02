@@ -10,9 +10,10 @@ const CUPO_MAXIMO_GRUPO = 10;
 export async function actualizarContadorInscripciones() {
     try {
         const { count, error } = await supabaseClient
-            .from('clientes')
-            .select('id', { count: 'exact', head: true })
-            .eq('admitido', false);
+            .from('ventas')
+            .select('id, clientes!inner(admitido)', { count: 'exact', head: true })
+            .eq('estado', 'por_aprobar')
+            .eq('clientes.admitido', false);
 
         if (error) throw error;
 
