@@ -38,3 +38,45 @@ deploy\dashnex\<version>\
 Subir primero el ZIP de JavaScript y después los HTML evita que una página nueva apunte a una carpeta que todavía no existe.
 
 Si el sitio sirve los HTML como archivos planos de Source Hosting, se puede intentar primero `dashnex-full-<version>.zip`, que incluye los tres HTML y la carpeta versionada de JavaScript. Ese paquete es opcional: el flujo documentado por Dashnex para plantillas es ZIP de assets + páginas HTML por separado, así que si el ZIP completo no actualiza las páginas, se usa el flujo de assets + tres HTML.
+
+## Purgar la caché de Cloudflare por API
+
+La zona de Cloudflare del sitio es `san.co.ve`. El script
+`tools/deploy/purge-cloudflare-cache.cjs` purga las cuatro URLs HTML:
+
+- `https://ibotstore.san.co.ve/`
+- `https://ibotstore.san.co.ve/index.html`
+- `https://ibotstore.san.co.ve/catalogo.html`
+- `https://ibotstore.san.co.ve/cliente.html`
+
+No purga todo el dominio: solo esas URLs, para no afectar otros subdominios de `san.co.ve`. El JavaScript nuevo no necesita purga porque se sirve desde una carpeta versionada con URL nueva.
+
+### Crear el token
+
+1. En Cloudflare, ir a **My Profile → API Tokens → Create Token → Custom token**.
+2. Nombre: por ejemplo `ibotstore-purge-cache`.
+3. Permisos:
+   - **Zone → Cache Purge → Purge** (obligatorio).
+   - **Zone → Zone → Read** (para que el script busque el Zone ID automáticamente; opcional si se agrega `CLOUDFLARE_ZONE_ID`).
+4. **Zone Resources:** Include → Specific zone → `san.co.ve`.
+5. Crear el token y guardarlo en `%USERPROFILE%\.ibotstore\cloudflare.env`. No pegarlo en el chat ni en el repositorio.
+
+El archivo local tiene esta forma:
+
+```dotenv
+CLOUDFLARE_API_TOKEN=...
+CLOUDFLARE_ZONE_NAME=san.co.ve
+# CLOUDFLARE_ZONE_ID=...   # solo si el token no tiene Zone:Read
+IBOTSTORE_SITE_URL=https://ibotstore.san.co.ve
+```
+
+### Ejecutar la purga
+
+```powershell
+node tools\deploy\purge-cloudflare-cache.cjs --dry-run
+node tools\deploy\purge-cloudflare-cache.cjs
+```
+
+`--dry-run` no hace peticiones: muestra las URLs y si el token está configurado. La segunda orden purga las cuatro URLs y muestra el resultado de Cloudflare sin imprimir el token.
+
+Esto automatiza la purga de caché. La subida de archivos a Dashnex sigue siendo por su interfaz web (ZIP en Source Hosting) o por control del navegador; Dashnex no documenta una API/FTP para ese hosting.
