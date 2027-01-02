@@ -219,12 +219,16 @@ async function main() {
 
             try {
                 const resumen = await enviarMovimientos(supabaseUrl, token, movimientos);
+                const whatsappEnviados = resumen.notificaciones_enviadas ?? 0;
+                const whatsappFallidas = resumen.notificaciones_fallidas ?? 0;
                 console.log(
                     `[${hora()}] ${movimientos.length} movimientos (${conteo.creditos} créditos, ` +
                         `${conteo.debitos} débitos, ${conteo.desconocidos} sin signo) enviados. ` +
                         `Conciliados: ${resumen.conciliados ?? 0} · Ambiguos: ${resumen.ambiguos ?? 0} · ` +
                         `Sin coincidencia: ${resumen.sin_coincidencia ?? 0} · ` +
-                        `Cuotas en revisión: ${resumen.cuotas_pendientes ?? 0}`
+                        `Cuotas en revisión: ${resumen.cuotas_pendientes ?? 0} · ` +
+                        `WhatsApp: ${whatsappEnviados} enviado(s)` +
+                        (whatsappFallidas > 0 ? ` (${whatsappFallidas} fallido(s))` : '')
                 );
             } catch (error) {
                 console.log(`[${hora()}] Error al enviar a Supabase: ${error.message}`);

@@ -11,7 +11,7 @@ Una cuota reportada por el cliente se auto-concilia solo si se cumplen **ambas**
 3. El movimiento se detectó como **crédito** (abono). Los débitos nunca se usan para conciliar.
 4. La coincidencia es única: exactamente un movimiento y una cuota para esa combinación. Si hay varias, queda como ambiguo para revisión manual.
 
-La cuota pasa a `pagada = true` y `estado_verificacion = 'aprobado_mercantil'`. La función reintenta la conciliación en cada envío, así que no importa si el movimiento aparece antes o después de que el cliente reporte el pago.
+La cuota pasa a `pagada = true` y `estado_verificacion = 'aprobado_mercantil'`. La función reintenta la conciliación en cada envío, así que no importa si el movimiento aparece antes o después de que el cliente reporte el pago. Al conciliar, la Edge Function envía automáticamente el WhatsApp de confirmación al cliente y registra el resultado en `whatsapp_logs`.
 
 ## Cómo funciona
 
@@ -20,6 +20,7 @@ La cuota pasa a `pagada = true` y `estado_verificacion = 'aprobado_mercantil'`. 
 - El administrador navega manualmente a **Consultas → Detalle de cuenta** y pulsa Enter en la consola.
 - Cada `MERCANTIL_POLL_SECONDS` segundos (60 por defecto) lee las tablas visibles con encabezados Fecha / Referencia / Descripción / Monto.
 - Normaliza fecha, referencia, descripción, monto en Bs y signo, y envía los movimientos a Supabase con el token del lector.
+- La Edge Function concilia la cuota y envía el WhatsApp de confirmación al cliente (usando Evolution API del servidor). El lector solo muestra cuántos mensajes se enviaron o fallaron.
 - No hace clic en Transferencias, Pagos, Configuración ni en ningún botón que mueva dinero. Solo lee el DOM ya cargado.
 - Si la sesión expira, hay que iniciar sesión manualmente otra vez. El lector sigue esperando la tabla.
 
@@ -92,4 +93,4 @@ La prueba usa HTML sintético (no datos bancarios reales) y valida fechas, monto
 - Es automatización del portal web, **no una API oficial de Mercantil**. La interfaz puede cambiar y romper la extracción; el uso de automatización debe revisarse contra los términos de Mercantil en Línea.
 - Solo lee la tabla actualmente visible. No automatiza paginación ni descarga de estados de cuenta. El estado de cuenta mensual sigue siendo útil para auditoría posterior, pero no es en tiempo real.
 - Si un movimiento queda con signo **desconocido**, se almacena pero **no** se auto-concilia. La cuota sigue en revisión para que el administrador la apruebe manualmente. Ante cambios de la interfaz, es preferible revisar que el lector esté clasificando los créditos correctamente.
-- El lector no envía WhatsApp ni notifica al cliente automáticamente al conciliar. El administrador revisa el resultado en Supabase/panel.
+- La confirmación por WhatsApp al cliente la envía la Edge Function al conciliar automáticamente, no el lector. Si el envío falla, la cuota permanece pagada, el error se registra en `whatsapp_logs` y la consola del lector lo muestra como mensaje fallido. El lector no envía WhatsApp por su cuenta.

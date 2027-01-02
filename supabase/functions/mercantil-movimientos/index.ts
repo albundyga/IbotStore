@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const MAX_MOVIMIENTOS = 500;
 const SIGNOS = new Set(["credito", "debito", "desconocido"]);
+const TIPO_LOG_CONFIRMACION = "confirmacion_pago_mercantil";
 
 type Signo = "credito" | "debito" | "desconocido";
 
@@ -27,8 +28,13 @@ interface MovimientoRow {
 
 interface CuotaRow {
   id: string;
+  venta_id: string;
+  numero_cuota: number;
+  monto_esperado: number | string;
+  metodo_pago: string | null;
   referencia_pago: string;
   monto_pagado_bs: number | string;
+  ventas: unknown;
 }
 
 interface Resumen {
@@ -40,6 +46,8 @@ interface Resumen {
   ambiguos: number;
   sin_coincidencia: number;
   cuotas_pendientes: number;
+  notificaciones_enviadas: number;
+  notificaciones_fallidas: number;
   errores: number;
 }
 
@@ -130,6 +138,169 @@ function claveConciliacion(monto: unknown, referencia: unknown): string | null {
   return `${n.toFixed(2)}|${digitos.slice(-4)}`;
 }
 
+function first<T>(value: T | T[] | null | undefined): T | null {
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value ?? null;
+}
+
+function normalizarTelefonoVE(valor: unknown): string | null {
+  const digitos = String(valor ?? "").replace(/\D/g, "");
+  if (/^04\d{9}$/.test(digitos)) return `58${digitos.slice(1)}`;
+  if (/^58\d{10}$/.test(digitos)) return digitos;
+  if (/^0058\d{10}$/.test(digitos)) return digitos.slice(2);
+  return null;
+}
+
+function formatearMontoBs(valor: number): string {
+  try {
+    return valor.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  } catch {
+    return valor.toFixed(2);
+  }
+}
+
+function obtenerClienteDeCuota(cuota: CuotaRow): { nombre: string; telefono: string } {
+  const venta = first(
+    cuota.ventas as Record<string, unknown> | Array<Record<string, unknown>> | null,
+  );
+  const cliente = venta
+    ? first(venta.clientes as Record<string, unknown> | Array<Record<string, unknown>> | null)
+    : null;
+
+  return {
+    nombre: String(cliente?.nombre_completo ?? "").trim(),
+    telefono: String(cliente?.telefono_whatsapp ?? "").trim(),
+  };
+}
+
+function construirMensajeConfirmacion(cuota: CuotaRow, nombre: string): string {
+  const numeroCuota = cuota.numero_cuota;
+  const montoUsd = Number(cuota.monto_esperado).toFixed(2);
+  const montoBs = formatearMontoBs(Number(cuota.monto_pagado_bs));
+  const metodo = String(cuota.metodo_pago || "Pago Móvil").trim();
+  const referencia = String(cuota.referencia_pago || "").trim();
+  const nombreCliente = nombre || "cliente";
+
+  return (
+    `✅ *IbotStore - Pago Verificado y Aprobado*\n\n` +
+    `Hola *${nombreCliente}*, hemos confirmado en nuestra cuenta bancaria Mercantil tu pago vía *${metodo}* ` +
+    `(Ref: *${referencia}*) correspondiente a tu cuota N° *${numeroCuota}* por *$${montoUsd}* ` +
+    `(monto pagado: *Bs ${montoBs}*).\n\n` +
+    `¡Tu cuota ha sido acreditada! Gracias por tu puntualidad.`
+  );
+}
+
+async function registrarLogWhatsApp(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  destino: string,
+  texto: string,
+  estado: "enviado" | "error",
+  respuesta: unknown,
+) {
+  try {
+    await supabaseAdmin.from("whatsapp_logs").insert([{
+      cliente_telefono: destino || "sin_telefono",
+      mensaje: texto.slice(0, 4000),
+      tipo: TIPO_LOG_CONFIRMACION,
+      estado,
+      respuesta_api: respuesta,
+    }]);
+  } catch (error) {
+    console.warn("No se pudo registrar log de WhatsApp:", error);
+  }
+}
+
+async function enviarTextoEvolution(params: {
+  supabaseAdmin: ReturnType<typeof createClient>;
+  url: string;
+  key: string;
+  instance: string;
+  destino: string;
+  texto: string;
+}): Promise<boolean> {
+  const { supabaseAdmin, url, key, instance, destino, texto } = params;
+  let ultimoError = "Error desconocido";
+
+  for (let intento = 1; intento <= 2; intento++) {
+    let respuesta: Record<string, unknown> | null = null;
+
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10_000);
+
+      try {
+        const res = await fetch(`${url}/message/sendText/${encodeURIComponent(instance)}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": key,
+          },
+          body: JSON.stringify({ number: destino, text: texto, delay: 1200 }),
+          signal: controller.signal,
+        });
+
+        try {
+          respuesta = await res.json();
+        } catch {
+          respuesta = { rawStatus: res.status, rawStatusText: res.statusText };
+        }
+
+        if (res.ok && !respuesta?.error) {
+          await registrarLogWhatsApp(supabaseAdmin, destino, texto, "enviado", respuesta);
+          return true;
+        }
+
+        ultimoError = String(respuesta?.error || respuesta?.message || `HTTP ${res.status}`);
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (error) {
+      ultimoError = error instanceof Error ? error.message : String(error);
+    }
+
+    if (intento < 2) await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+
+  await registrarLogWhatsApp(supabaseAdmin, destino, texto, "error", { error: ultimoError });
+  return false;
+}
+
+async function notificarPagoConciliado(params: {
+  supabaseAdmin: ReturnType<typeof createClient>;
+  cuota: CuotaRow;
+  evolutionUrl: string;
+  evolutionKey: string;
+  evolutionInstance: string;
+}): Promise<boolean> {
+  const { supabaseAdmin, cuota, evolutionUrl, evolutionKey, evolutionInstance } = params;
+  const cliente = obtenerClienteDeCuota(cuota);
+  const texto = construirMensajeConfirmacion(cuota, cliente.nombre);
+  const destino = normalizarTelefonoVE(cliente.telefono);
+
+  if (!destino) {
+    await registrarLogWhatsApp(supabaseAdmin, cliente.telefono || "sin_telefono", texto, "error", {
+      error: "Teléfono del cliente inválido o no disponible",
+    });
+    return false;
+  }
+
+  if (!evolutionUrl || !evolutionKey) {
+    await registrarLogWhatsApp(supabaseAdmin, destino, texto, "error", {
+      error: "Evolution API no configurada",
+    });
+    return false;
+  }
+
+  return await enviarTextoEvolution({
+    supabaseAdmin,
+    url: evolutionUrl,
+    key: evolutionKey,
+    instance: evolutionInstance,
+    destino,
+    texto,
+  });
+}
+
 serve(async (req) => {
   if (req.method !== "POST") {
     return respuesta({ ok: false, error: "Método no permitido" }, 405);
@@ -149,6 +320,11 @@ serve(async (req) => {
   if (!supabaseUrl || !serviceKey) {
     return respuesta({ ok: false, error: "Configuración de Supabase incompleta" }, 500);
   }
+
+  const evolutionUrl = (Deno.env.get("EVOLUTION_API_URL") || Deno.env.get("EVOLUTION_URL") || "")
+    .replace(/\/+$/, "");
+  const evolutionKey = Deno.env.get("EVOLUTION_API_KEY") || "";
+  const evolutionInstance = Deno.env.get("EVOLUTION_INSTANCE") || "ibotstore";
 
   let body: unknown;
   try {
@@ -178,6 +354,8 @@ serve(async (req) => {
     ambiguos: 0,
     sin_coincidencia: 0,
     cuotas_pendientes: 0,
+    notificaciones_enviadas: 0,
+    notificaciones_fallidas: 0,
     errores: 0,
   };
 
@@ -229,7 +407,12 @@ serve(async (req) => {
   // 2) Cuotas manuales en revisión que ya tienen monto en Bs.
   const { data: cuotasData, error: cuotasError } = await supabase
     .from("cuotas")
-    .select("id, referencia_pago, monto_pagado_bs")
+    .select(`
+      id, venta_id, numero_cuota, monto_esperado, metodo_pago, referencia_pago, monto_pagado_bs,
+      ventas (
+        clientes ( nombre_completo, telefono_whatsapp )
+      )
+    `)
     .eq("pagada", false)
     .eq("estado_verificacion", "en_revision")
     .not("referencia_pago", "is", null)
@@ -320,7 +503,8 @@ serve(async (req) => {
       continue;
     }
 
-    let conciliadaAhora = Array.isArray(cuotaActualizada) && cuotaActualizada.length === 1;
+    const acreditoEstaEjecucion = Array.isArray(cuotaActualizada) && cuotaActualizada.length === 1;
+    let conciliadaAhora = acreditoEstaEjecucion;
 
     // Si otra ejecución concurrente acreditó la cuota primero, verificar que
     // haya sido por este mismo movimiento antes de marcarlo conciliado.
@@ -350,6 +534,21 @@ serve(async (req) => {
 
     if (movimientoError) resumen.errores += 1;
     else resumen.conciliados += 1;
+
+    // La confirmación al cliente se envía una sola vez: solo la ejecución que
+    // acreditó la cuota. Si falla el WhatsApp, la cuota permanece pagada.
+    if (acreditoEstaEjecucion) {
+      const notificada = await notificarPagoConciliado({
+        supabaseAdmin: supabase,
+        cuota,
+        evolutionUrl,
+        evolutionKey,
+        evolutionInstance,
+      });
+
+      if (notificada) resumen.notificaciones_enviadas += 1;
+      else resumen.notificaciones_fallidas += 1;
+    }
   }
 
   return respuesta({ ok: true, resumen });
