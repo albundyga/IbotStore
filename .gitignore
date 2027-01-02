@@ -16,3 +16,6 @@ tools/mercantil-reader/node_modules/
 tools/mercantil-reader/.npm-cache/
 tools/mercantil-reader/.env
 tools/mercantil-reader/.env.*
+
+# Paquetes generados para despliegue
+/deploy/
