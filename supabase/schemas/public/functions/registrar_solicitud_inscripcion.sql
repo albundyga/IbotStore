@@ -179,12 +179,12 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION "public"."registrar_solicitud_inscripcion"(text, text, text, text, text, text, uuid, text, numeric, integer, numeric, text, date) FROM PUBLIC, "service_role";
-
-GRANT EXECUTE
+REVOKE ALL
   ON FUNCTION "public"."registrar_solicitud_inscripcion"(text, text, text, text, text, text, uuid, text, numeric, integer, numeric, text, date)
-  TO "anon", "authenticated";
+  FROM PUBLIC, "anon", "authenticated";
 
 REVOKE ALL ON FUNCTION "public"."registrar_solicitud_inscripcion"(text, text, text, text, text, text, uuid, text, numeric, integer, numeric, text, date) FROM "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."registrar_solicitud_inscripcion"(text, text, text, text, text, text, uuid, text, numeric, integer, numeric, text, date) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "public"."registrar_solicitud_inscripcion"(text, text, text, text, text, text, uuid, text, numeric, integer, numeric, text, date) TO "service_role";

@@ -28,4 +28,24 @@ Run `supabase --help` to see what the CLI can do, or read the [local development
 - Las funciones internas perdieron el `EXECUTE` de `PUBLIC` y `generar_cuotas_grupo` quedó restringida al administrador (con comprobación del JWT dentro de la función).
 - La lectura pública de `whatsapp_config_public` sigue funcionando porque la vista es propiedad de `postgres` y solo expone campos no sensibles.
 - **Despliegue de Edge Functions:** usar `--use-api` porque en este entorno no hay Docker. Respetar el `verify_jwt` de cada función: `whatsapp-webhook` y `evolution-proxy` están en `false`; `recordatorios-cuotas-diarios` está en `true`. Para redesplegar el webhook: `npx supabase@latest functions deploy whatsapp-webhook --use-api --no-verify-jwt --yes`.
-- **Producción (Dashnex):** el sitio publicado en `https://ibotstore.san.co.ve` estaba desactualizado y todavía intentaba insertar directamente en `clientes`/`ventas` y consultar `cuotas` desde el portal. Con este endurecimiento, esas rutas antiguas quedan bloqueadas; hay que desplegar el frontend actual del repo, que usa las RPC `SECURITY DEFINER`, para completar la migración.
+- **Producción (Dashnex):** el sitio publicado en `https://ibotstore.san.co.ve` estaba desactualizado y todavía intentaba insertar directamente en `clientes`/`ventas` y consultar `cuotas` desde el portal. Con este endurecimiento, esas rutas antiguas quedan bloqueadas; hay que desplegar el frontend actual del repo, que usa la Edge Function de inscripción y las RPC `SECURITY DEFINER`, para completar la migración.
+
+## Inscripción pública con notificaciones en servidor (2027-01-03)
+
+- La Edge Function `registrar-inscripcion` es el único punto público de inscripción. Su directorio es `supabase/functions/registrar-inscripcion/`.
+- El navegador del preinscrito sube la foto de cédula al bucket `cedulas` y luego invoca la función con la `anon key`; no necesita sesión de usuario. La función se desplegó con `--no-verify-jwt` porque es un endpoint público y se protege con validación, CORS y límite de peticiones en memoria por IP/teléfono.
+- La función valida los datos, consulta el producto con `service_role`, fija el plan de **10 cuotas mensuales** y la fecha de inicio en hora de Venezuela, y ejecuta la RPC `registrar_solicitud_inscripcion` con `service_role`. El navegador ya no envía precio, cuota, frecuencia, fecha ni grupo.
+- Después de que la RPC devuelve `ok: true`, la función envía dos mensajes usando los secretos `EVOLUTION_API_URL`/`EVOLUTION_API_KEY`/`EVOLUTION_INSTANCE`:
+  - al **preinscrito**, confirmando que su solicitud quedó registrada y en revisión;
+  - al **administrador**, con el resumen de la nueva inscripción.
+- Ambos envíos se registran en `whatsapp_logs` y se reintentan una vez si fallan. La solicitud queda registrada aunque falle el envío; la respuesta incluye `notificaciones.preinscrito` y `notificaciones.admin`.
+- El número del administrador se guarda en el secreto `ADMIN_WHATSAPP` (no en el frontend).
+- El parche [patches/20270103_inscripcion_notificaciones.sql](patches/20270103_inscripcion_notificaciones.sql) revocó `EXECUTE` de la RPC para `anon` y `authenticated` y lo concedió a `service_role`. Llamar directo a la RPC como anónimo ya no está disponible.
+- El catálogo público ya no llama a `enviarMensajeWhatsAppAPI`; por tanto no abre WhatsApp Web. Esa función queda solo para los flujos autenticados del panel admin.
+- Despliegue de la función:
+
+  ```powershell
+  npx supabase@latest functions deploy registrar-inscripcion --use-api --no-verify-jwt --yes
+  ```
+
+- Pendiente opcional: la limitación de peticiones es por isolate de la Edge Function y se pierde al reciclarse; para un límite global haría falta Redis/base de datos o añadir CAPTCHA con un proveedor externo.
